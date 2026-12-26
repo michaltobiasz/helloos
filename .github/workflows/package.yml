@@ -28,9 +28,20 @@ jobs:
           for lang in pl en; do
             HELLOOS_LANG=$lang /usr/bin/python3 -I build-iso/test-screen.py /usr/share/helloos-update/start-screen
           done
+          if [ "$GITHUB_REF_NAME" = helloos-deb ]; then
+            sudo apt-get install -y --no-install-recommends xfce4-panel xfce4-whiskermenu-plugin xfce4-session xvfb xauth imagemagick python3-pil
+            export HOME=$(mktemp -d)
+            export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
+            xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash packaging/test-panel.sh
+          fi
           sudo dpkg -r helloos-update
           sha256sum -c HelloOS-Update.deb.sha256
           cp packaging/version version
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref_name == 'helloos-deb'
+        with:
+          name: panel-preview
+          path: panel.png
       - uses: actions/upload-artifact@v4
         with:
           name: helloos-deb

@@ -23,6 +23,10 @@ def xf(*args):
 
 xf("", "-n", "-t", "string", "-s", "whiskermenu")
 xf("/menu-height", "-n", "-t", "int", "-s", "500")
+xf("/favorites", "-n", "-a", "-t", "string", "-s", "firefox.desktop", "-t", "string", "-s", "custom.desktop")
+apps = home / ".local/share/applications"
+apps.mkdir(parents=True, exist_ok=True)
+(apps / "google-chrome.desktop").touch()
 style = home / ".config/gtk-3.0/gtk.css"
 style.parent.mkdir(parents=True, exist_ok=True)
 style.write_text("/* custom */")
@@ -54,9 +58,14 @@ assert xf("/menu-height") == "760"
 assert xf("/position-commands-alternate") == "true"
 assert xf("/show-command-shutdown") == "true"
 assert "#whiskermenu-window" in style.read_text()
+assert xf("/button-title") == "Start"
+assert "google-chrome.desktop" in xf("/favorites")
+assert "firefox.desktop" not in xf("/favorites")
+assert (STATE / "power.png").is_file()
 click(w.undo)
 assert xf("/menu-height") == "500"
 assert style.read_text() == "/* custom */"
+assert "firefox.desktop" in xf("/favorites") and "custom.desktop" in xf("/favorites")
 # Simulate a 2.0 account with its original backup.
 BACKUP.write_text(json.dumps({"files": {}, "settings": []}))
 w.reset()
