@@ -4,6 +4,10 @@
 
 ## HelloOS 2.0
 
+Pobierz [HelloOS-Update.deb](https://github.com/michaltobiasz/helloos/releases/latest/download/HelloOS-Update.deb). Zainstaluj dwuklikiem, otwórz z menu **Aktualizacja HelloOS** i kliknij **Zastosuj**. Wyloguj się i zaloguj ponownie. Aby cofnąć zmiany, użyj **Przywróć poprzedni wygląd** przed odinstalowaniem pakietu. Sprawdzanie aktualizacji otwiera wydanie na GitHubie po potwierdzeniu. Pobranie i instalacja następnej wersji są ręczne.
+
+### Alternatywna instalacja ze źródeł
+
 Nowy ekran startowy dopasowuje się do rozmiaru ekranu. Aktualizator zmienia wygląd tylko na bieżącym koncie XFCE. Zachowuje profil i ustawienia logowania. Dobiera dostępny jasny motyw Mint i większe przyciski okien, jeśli system ma motyw Default-hdpi. Tapeta zmienia się na pulpitach z zapisanym ustawieniem obrazu. Zamknij okna Thunara przed aktualizacją.
 
 Pobierz i rozpakuj ZIP z kodem. W folderze z plikiem install.sh otwórz terminal i wykonaj bez sudo

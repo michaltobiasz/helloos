@@ -1,0 +1,66 @@
+name: HelloOS DEB
+on:
+  push:
+    branches: [helloos-deb, main]
+    paths: ['packaging/**', '.github/workflows/package.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, install and test desktop package
+        run: |
+          set -eu
+          bash packaging/build.sh
+          sudo apt-get update
+          sudo apt-get install -y ./HelloOS-Update.deb dbus-daemon desktop-file-utils
+          desktop-file-validate /usr/share/applications/HelloOS-Update.desktop
+          export HOME=$(mktemp -d)
+          export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" QT_QPA_PLATFORM=offscreen
+          dbus-run-session -- /usr/bin/python3 -I packaging/test.py
+          for lang in pl en; do
+            HELLOOS_LANG=$lang /usr/bin/python3 -I build-iso/test-screen.py /usr/share/helloos-update/start-screen
+          done
+          sudo dpkg -r helloos-update
+          sha256sum -c HelloOS-Update.deb.sha256
+          cp packaging/version version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helloos-deb
+          path: |
+            HelloOS-Update.deb
+            HelloOS-Update.deb.sha256
+            version
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+  publish:
+    needs: [package, check]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helloos-deb
+      - name: Publish tested installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          version=$(cat version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum -c HelloOS-Update.deb.sha256
+          gh release create "helloos-$version" HelloOS-Update.deb HelloOS-Update.deb.sha256 \
+            --target "$GITHUB_SHA" --title "HelloOS $version" \
+            --notes 'Linux Mint XFCE. Pobierz HelloOS-Update.deb, zainstaluj dwuklikiem i otwórz z menu „Aktualizacja HelloOS”. Kliknij „Zastosuj”, wyloguj się i zaloguj ponownie. W tym samym oknie można przywrócić poprzedni wygląd. Pakiet aktualizuje ekran startowy i wygląd XFCE na bieżącym koncie.'
+          gh release view "helloos-$version" --json assets --jq '.assets[] | [.url, .digest] | @tsv'

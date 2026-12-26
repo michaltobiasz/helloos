@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=HelloOS Update
+Name[pl]=Aktualizacja HelloOS
+Comment=Apply or restore the HelloOS desktop for this account
+Comment[pl]=Zmień lub przywróć wygląd na tym koncie
+Exec=/usr/bin/python3 -I /usr/share/helloos-update/update.py
+Icon=system-software-update
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=HelloOS;Update;Aktualizacja;
