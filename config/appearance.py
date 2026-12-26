@@ -147,7 +147,8 @@ def tray_settings():
                 yield channel, path+"/"+key, kind, value
         if plugin == "systray":
             yield channel,path+"/single-row","bool","true"
-            yield channel,path+"/icon-size","int","36"
+            yield channel,path+"/icon-size","int","44"
+            yield channel,path+"/square-icons","bool","true"
 
 
 def favorites():
@@ -289,6 +290,43 @@ def artwork():
     app.quit()
 
 
+def standard_shortcut(number):
+    """Match only single-purpose Mint launchers, never mixed or custom commands."""
+    import shlex
+    folder = HOME / f'.config/xfce4/panel/launcher-{number}'
+    files = list(folder.glob('*.desktop'))
+    if len(files) != 1:
+        return False
+    try:
+        text = files[0].read_text().split('[Desktop Action', 1)[0]
+        line = next(line for line in text.splitlines() if line.startswith('Exec='))
+        args = shlex.split(line[5:])
+        name = Path(args[0]).name.lower()
+        rest = [arg for arg in args[1:] if arg not in ('%f','%F','%U','%u')]
+        if name == 'exo-open':
+            return rest in (['--launch','TerminalEmulator'], ['--launch','FileManager'])
+        return not rest and name in ('xfce4-terminal','xfce4-terminal.wrapper','x-terminal-emulator',
+                                      'thunar','exo-terminal-emulator','exo-file-manager')
+    except (OSError, ValueError, IndexError, StopIteration):
+        return False
+
+
+def simplify_panel(ids):
+    channel = 'xfce4-panel'
+    def read(number, suffix=''):
+        return query(channel, '-p', '/plugins/plugin-'+number+suffix).stdout.strip()
+    kinds = [read(i) for i in ids]
+    drop = set()
+    for pos, kind in enumerate(kinds):
+        if kind == 'showdesktop' or (kind == 'launcher' and standard_shortcut(ids[pos])):
+            drop.add(pos)
+    for pos, kind in enumerate(kinds):
+        if (kind == 'separator' and pos-1 in drop and pos+1 in drop
+                and read(ids[pos], '/expand') != 'true'):
+            drop.add(pos)
+    return [number for pos,number in enumerate(ids) if pos not in drop]
+
+
 def return_button(targets, entry):
     channel = 'xfce4-panel'
     props = properties(channel)
@@ -302,7 +340,8 @@ def return_button(targets, entry):
             file = HOME / relative
             if file.is_file() and 'helloos_start.py' in file.read_text():
                 targets[relative] = entry
-                return []
+                simplified = simplify_panel(ids)
+                return [(channel,path,'ids',simplified)] if simplified != ids else []
         for pos, plugin in enumerate(ids):
             if query(channel, '-p', '/plugins/plugin-'+plugin).stdout.strip() != 'whiskermenu':
                 continue
@@ -315,13 +354,13 @@ def return_button(targets, entry):
             return [(channel,base,'string','launcher'),
                     (channel,base+'/items','array',['helloos-start.desktop']),
                     (channel,base+'/show-label','bool','true'),
-                    (channel,path,'ids',ids)]
+                    (channel,path,'ids',simplify_panel(ids))]
     return []
 
 
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.3.3"):
+    if previous and (first_login or previous.get("version") == "2.3.4"):
         print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
@@ -375,8 +414,9 @@ def install(first_login):
                            if entry[1].endswith(("/show-command-logout", "/show-command-logoutuser",
                                                  "/confirm-session-command", "/show-command-shutdown"))]
     changes.extend(tray_settings())
-    if previous and previous.get("version") == "2.3.2":
-        changes = extra
+    if previous and previous.get("version") in ("2.3.2","2.3.3"):
+        changes = extra + [row for row in tray_settings() if row[1].endswith(
+            ("/single-row", "/square-icons", "/icon-size"))]
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)
         if current.returncode and prop in properties(channel):
@@ -393,7 +433,7 @@ def install(first_login):
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.3.3"
+    saved["version"] = "2.3.4"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)

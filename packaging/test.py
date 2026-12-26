@@ -153,3 +153,12 @@ form.finish()
 assert form.item['icon']=='bank'
 assert ui.picture(form.item).pixmap(160).width()==160
 cache.unlink()
+
+win.showFullScreen()
+app.processEvents()
+win.desktop.click()
+app.processEvents()
+assert not win.isVisible()
+win.bring_to_front()
+app.processEvents()
+assert win.isVisible() and win.isFullScreen()

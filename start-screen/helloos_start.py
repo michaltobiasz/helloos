@@ -703,7 +703,7 @@ class StartScreen(QWidget):
         self.setWindowIcon(QIcon(self.logo))
         self.desktop = QPushButton(T["desktop"], self)
         self.desktop.setCursor(Qt.PointingHandCursor)
-        self.desktop.clicked.connect(self.showMinimized)
+        self.desktop.clicked.connect(self.hide)
         self.desktop.setIcon(QIcon.fromTheme("computer"))
         self.desktop.setStyleSheet(
             "QPushButton{background:#075ca9;color:white;border:2px solid #064885;border-radius:14px;}"
