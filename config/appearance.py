@@ -133,7 +133,17 @@ def tray_settings():
     for path in properties(channel):
         if not re.fullmatch(r"/plugins/plugin-\d+",path):
             continue
-        if query(channel,"-p",path).stdout.strip() == "systray":
+        plugin = query(channel,"-p",path).stdout.strip()
+        if plugin == "clock":
+            for key, kind, value in (
+                    ("mode", "uint", "2"),
+                    ("digital-layout", "uint", "1"),
+                    ("digital-time-format", "string", "%H:%M"),
+                    ("digital-date-format", "string", "%d.%m.%Y"),
+                    ("digital-time-font", "string", "Sans Bold 18"),
+                    ("digital-date-font", "string", "Sans Bold 14")):
+                yield channel, path+"/"+key, kind, value
+        if plugin == "systray":
             yield channel,path+"/single-row","bool","true"
             yield channel,path+"/icon-size","int","36"
 
@@ -309,7 +319,7 @@ def return_button(targets, entry):
 
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.3.1"):
+    if previous and (first_login or previous.get("version") == "2.3.2"):
         print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
@@ -358,7 +368,7 @@ def install(first_login):
         saved["files"][path] = target.read_bytes().hex() if target.exists() else None
     snapshot = saved["files"].copy()
     changes = list(large_controls() if previous else settings()) + extra
-    if previous and previous.get("version") in ("2.2.0","2.3.0"):
+    if previous and previous.get("version") in ("2.2.0","2.3.0","2.3.1"):
         changes = extra
     changes.extend(tray_settings())
     for channel, prop, kind, value in changes:
@@ -377,7 +387,7 @@ def install(first_login):
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.3.1"
+    saved["version"] = "2.3.2"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)

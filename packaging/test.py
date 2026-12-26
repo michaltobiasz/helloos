@@ -90,14 +90,20 @@ assert custom.read_bytes() == old
 assert (STATE/'helloos_start.py').read_bytes() == (ROOT/'start-screen/helloos_start.py').read_bytes()
 assert subprocess.check_output(ids,text=True).split()[-3:] == ['12','14','13']
 data=json.loads(BACKUP.read_text())
-data["version"]="2.3.0"
+data["version"]="2.3.1"
+clock = ["xfconf-query","-c","xfce4-panel","-p","/plugins/plugin-10"]
+subprocess.check_call(clock+["-n","-t","string","-s","clock"])
+font = clock[:-1]+[clock[-1]+"/digital-time-font"]
+subprocess.check_call(font+["-n","-t","string","-s","Sans 9"])
 BACKUP.write_text(json.dumps(data))
 w.reset()
 click(w.apply)
+assert subprocess.check_output(font,text=True).strip()=="Sans Bold 18"
 assert style.read_text().count("/* HelloOS return */")==1
 assert subprocess.check_output(ids,text=True).split()[-3:] == ["12","14","13"]
 assert custom.read_bytes()==old
 click(w.undo)
+assert subprocess.check_output(font,text=True).strip()=="Sans 9"
 assert subprocess.check_output(ids,text=True).split()[-2:] == ['12','13']
 assert custom.read_bytes() == old
 custom.unlink()
