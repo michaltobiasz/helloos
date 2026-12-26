@@ -129,3 +129,27 @@ editor.toggle()
 editor.save()
 assert ui.load_tiles()['items'][0]['hidden']
 custom.unlink()
+
+google = dict(kind='web',name='Internet',target='https://www.google.com',icon='')
+url, cache = ui.site_cache(google['target'])
+cache.parent.mkdir(parents=True,exist_ok=True)
+small = ui.QPixmap(16,16)
+small.fill(ui.Qt.red)
+assert small.save(str(cache))
+assert ui.selected_icon(google)=='internet'
+assert ui.picture(google).pixmap(160).width()==160
+assert ui.picture(dict(google,icon=ui.SITE)).pixmap(160).toImage()==ui.picture(google).pixmap(160).toImage()
+form = ui.TileForm(editor,dict(kind='internet',name='Internet'))
+form.kind.setCurrentIndex(form.kind.findData('web'))
+form.target.setText(google['target'])
+form.name.setText('Internet')
+form.finish()
+assert form.item['icon']=='internet'
+for key in ui.GALLERY:
+    assert not ui.illustration(key,160).isNull()
+form.gallery.setCurrentIndex(form.gallery.findData('bank'))
+form.select_icon(form.gallery.currentIndex())
+form.finish()
+assert form.item['icon']=='bank'
+assert ui.picture(form.item).pixmap(160).width()==160
+cache.unlink()

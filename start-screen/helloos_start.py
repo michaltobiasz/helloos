@@ -381,14 +381,56 @@ def icon_key(item):
     return {'web':'internet','folder':'documents','file':'notepad','app':'logo'}.get(item['kind'], item['kind'])
 
 
+ART.update({
+    'bank': ('#4d98ef','#173878','<path d="M5 31L50 5L95 31V36H5ZM12 41H25V79H12ZM43 41H57V79H43ZM75 41H88V79H75ZM6 83H94V94H6Z"/><circle cx="50" cy="24" r="6" fill="white"/>'),
+    'mail': ('#359fff','#134eb3','<rect x="4" y="16" width="92" height="68" rx="12"/><path d="M9 24L50 56L91 24" fill="none" stroke="white" stroke-width="6"/>'),
+    'weather': ('#ffd748','#fc8a12','<circle cx="37" cy="37" r="29"/><path d="M24 86A17 17 0 0 1 24 52A26 26 0 0 1 74 52A17 17 0 0 1 76 86Z" fill="#68caff" stroke="#2478bf" stroke-width="4"/>'),
+    'news': ('#487595','#133956','<rect x="5" y="10" width="90" height="80" rx="10"/><path d="M19 26H81M19 73H81M57 44H81M57 58H81" stroke="white" stroke-width="6"/><rect x="16" y="40" width="31" height="22" fill="#ffc34c"/>'),
+    'shopping': ('#ff9542','#d22453','<path d="M12 30H88L94 91H6Z"/><path d="M32 43V26A18 18 0 0 1 68 26V43" fill="none" stroke="#512a76" stroke-width="7"/>')
+})
+GALLERY = dict(internet='Internet',bank='Bank',mail='Poczta',weather='Pogoda',
+               news='Wiadomości',shopping='Zakupy',documents='Dokumenty',pictures='Zdjęcia',
+               videos='Filmy',notepad='Notatnik',calendar='Kalendarz',calculator='Kalkulator',
+               paint='Paint',help='Pomoc',logo='HelloOS',scratch='Scratch',shutdown='Zasilanie')
+
+SITE = '@site'
+
+
+def selected_icon(item):
+    if item.get('icon'):
+        return item['icon']
+    if item['kind'] == 'web' and item['name'].strip().casefold() not in ('internet','google'):
+        return SITE
+    return icon_key(item)
+
+
+def scaled_icon(pix, site=False):
+    if pix.isNull() or (site and min(pix.width(),pix.height()) < 64):
+        return QIcon(illustration('internet',256))
+    return QIcon(pix.scaled(256,256,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+
+
+def site_cache(target):
+    import hashlib
+    url = QUrl(web_url(target))
+    url.setPath('/favicon.ico')
+    url.setQuery('')
+    url.setFragment('')
+    cache = Path(CONFIG_DIR)/'icons'/(hashlib.sha256(bytes(url.toEncoded())).hexdigest()+'.png')
+    return url, cache
+
+
 def picture(item):
-    icon = item.get('icon','')
+    icon = selected_icon(item)
+    if icon == SITE:
+        _, cache = site_cache(item.get('target',''))
+        return scaled_icon(QPixmap(str(cache)), True)
     if icon in ART:
         return QIcon(illustration(icon, 256))
-    if icon:
-        result = QIcon(icon) if os.path.isabs(icon) else QIcon.fromTheme(icon)
-        if not result.pixmap(64).isNull():
-            return result
+    result = QIcon(icon) if os.path.isabs(icon) else QIcon.fromTheme(icon)
+    pix = result.pixmap(256)
+    if not pix.isNull():
+        return scaled_icon(pix)
     return QIcon(illustration(icon_key(item), 256))
 
 
@@ -424,22 +466,29 @@ class TileForm(QDialog):
         self.apps.setCurrentIndex(self.apps.findData(self.target.text()))
         self.apps.activated.connect(lambda: self.name.setText(self.apps.currentText()))
         form.addRow(self.apps)
-        self.icon = item.get('icon','')
+        self.original = selected_icon(item)
+        self.original_target = item.get('target','')
+        self.icon = self.original
         self.color = item.get('color','')
-        self.icon_button = QPushButton('Wybierz obraz…')
-        self.icon_button.clicked.connect(self.pick_icon)
-        self.auto = QPushButton('Automatyczna')
-        self.auto.clicked.connect(lambda: self.set_icon(''))
+        self.gallery = QComboBox()
+        self.gallery.setIconSize(QSize(36,36))
+        self.gallery.setMaxVisibleItems(7)
+        self.gallery.setStyleSheet("QComboBox {combobox-popup: 0;}")
+        self.gallery.addItem(picture(item),'Zachowaj dotychczasową ikonę', 'keep')
+        self.gallery.addItem('Pobierz logo strony', SITE)
+        self.gallery.addItem('Wybierz obraz z dysku…','disk')
+        self.gallery.insertSeparator(3)
+        for key,label in GALLERY.items():
+            self.gallery.addItem(QIcon(illustration(key,80)), label, key)
+        self.gallery.activated.connect(self.select_icon)
+        form.addRow('Ikona',self.gallery)
         self.bg = QPushButton('Kolor tła')
         self.bg.clicked.connect(self.pick_bg)
-        row = QHBoxLayout()
-        for button in (self.icon_button, self.auto, self.bg):
-            row.addWidget(button)
-        form.addRow('Wygląd', row)
+        form.addRow('Wygląd',self.bg)
         self.hidden = QCheckBox('Ukryj ten kafelek')
         self.hidden.setChecked(bool(item.get('hidden')))
         form.addRow(self.hidden)
-        self.tip = QLabel('Przy automatycznej ikonie pobierzemy /favicon.ico ze strony po zatwierdzeniu.')
+        self.tip = QLabel('Jeśli logo strony jest za małe lub niedostępne, pojawi się globus.')
         self.tip.setWordWrap(True)
         form.addRow(self.tip)
         row = QHBoxLayout()
@@ -457,19 +506,35 @@ class TileForm(QDialog):
             self.target.clear()
             self.apps.setCurrentIndex(-1)
             self.name.setText(T.get(k,''))
-            self.icon = self.color = ''
+            self.color = ''
         self.address.setText('Adres' if k == 'web' else 'Ścieżka' if k in ('file','folder') else '')
         self.target.setVisible(k in ('web','file','folder'))
         self.browse.setVisible(k in ('file','folder'))
         self.apps.setVisible(k == 'app')
-        self.tip.setVisible(k == 'web')
+        self.gallery.model().item(1).setEnabled(k == 'web')
         self.bg.setStyleSheet('background:'+ (self.color or PASTELS.get(k,'#e5f4ff')))
-        self.set_icon(self.icon)
+        self.select_icon(self.gallery.currentIndex(), initial=True)
 
-    def set_icon(self, icon):
-        self.icon = icon
-        self.icon_button.setIcon(picture(dict(kind=self.kind.currentData(),icon=icon)))
-        self.icon_button.setIconSize(QSize(36,36))
+    def select_icon(self, index, initial=False):
+        choice = self.gallery.itemData(index)
+        if choice == 'disk':
+            if not initial:
+                path = QFileDialog.getOpenFileName(self,'Ikona', '', 'Obrazy (*.png *.jpg *.jpeg *.ico *.webp *.svg)')[0]
+                if not path or QIcon(path).pixmap(128).isNull():
+                    self.gallery.setCurrentIndex(self.last_index)
+                    return
+                self.icon = path
+                self.gallery.setItemIcon(index,QIcon(path))
+                self.gallery.setItemText(index,Path(path).name)
+        else:
+            self.icon = self.original if choice == 'keep' else choice
+            if self.icon == SITE and (self.kind.currentData() != 'web' or (choice == 'keep' and self.original_target != self.target.text())):
+                _, cache = site_cache(self.original_target)
+                pix = QPixmap(str(cache))
+                self.icon = str(cache) if min(pix.width(),pix.height()) >= 64 else 'internet'
+                self.gallery.setCurrentIndex(0)
+        self.last_index = self.gallery.currentIndex()
+        self.tip.setVisible(self.icon == SITE)
 
     def pick(self):
         path = (QFileDialog.getExistingDirectory(self,'Folder') if self.kind.currentData() == 'folder'
@@ -477,11 +542,6 @@ class TileForm(QDialog):
         if path:
             self.target.setText(path)
             self.name.setText(Path(path).name)
-
-    def pick_icon(self):
-        path = QFileDialog.getOpenFileName(self,'Ikona', '', 'Obrazy (*.png *.jpg *.jpeg *.ico *.webp *.svg)')[0]
-        if path:
-            self.set_icon(path)
 
     def pick_bg(self):
         color = QColorDialog.getColor(QColor(self.color or '#e5f4ff'), self)
@@ -501,9 +561,13 @@ class TileForm(QDialog):
         if not name:
             QMessageBox.warning(self,'Kafelek','Wpisz podpis.')
             return
+        if self.gallery.currentData() == 'keep' and self.icon == SITE and target != self.original_target:
+            _, old_cache = site_cache(self.original_target)
+            pix = QPixmap(str(old_cache))
+            self.icon = str(old_cache) if min(pix.width(),pix.height()) >= 64 else 'internet'
         self.item = dict(kind=k, name=name, target=target, color=self.color,
                          icon=self.icon, hidden=self.hidden.isChecked())
-        if k == 'app' and not self.icon:
+        if k == 'app' and self.icon == 'logo' and self.gallery.currentData() == 'keep':
             self.item['icon'] = self.installed[target][1]
         self.accept()
 
@@ -698,18 +762,12 @@ class StartScreen(QWidget):
             else:
                 tile.clicked.connect(lambda _, t=tile, it=item: self.launch(t, lambda: command(it), it['name']))
             self.grid.addWidget(tile, i//cols, i%cols)
-            if key == 'web' and not item.get('icon') and web_url(item.get('target','')):
+            if key == 'web' and selected_icon(item) == SITE and web_url(item.get('target','')):
                 self.favicon(tile, item['target'])
 
     def favicon(self, tile, target):
-        import hashlib
-        url = QUrl(web_url(target))
-        url.setPath('/favicon.ico')
-        url.setQuery('')
-        url.setFragment('')
-        cache = Path(CONFIG_DIR)/'icons'/(hashlib.sha256(bytes(url.toEncoded())).hexdigest()+'.png')
+        url, cache = site_cache(target)
         if cache.is_file():
-            tile.picture = QIcon(str(cache))
             return
         req = QNetworkRequest(url)
         req.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
@@ -735,7 +793,7 @@ class StartScreen(QWidget):
             except OSError:
                 pass
             if tile in self.findChildren(Tile):
-                tile.picture = QIcon(pix)
+                tile.picture = scaled_icon(pix, True)
                 tile.update()
         reply.finished.connect(done)
 

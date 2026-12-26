@@ -67,7 +67,7 @@ class Update(QWidget):
                             'Nowy ekran startowy, tapeta i ustawienia XFCE tylko dla tego konta. Zamknij okna menedżera plików. Zachowamy kopię ustawień.')
 
         if upgrade:
-            self.status.setText('Większa godzina i data w prawym dolnym rogu. Jeden czerwony przycisk otwierający wybór akcji. Twoje kafelki pozostaną bez zmian. Zachowamy pierwotną kopię ustawień.')
+            self.status.setText('Galeria ikon i zachowanie ikony przy zmianie adresu. Twoje kafelki pozostaną na miejscu.')
 
     def run(self, undo):
         if undo and QMessageBox.question(self, 'HelloOS', 'Przywrócić ustawienia zapisane przed aktualizacją?', QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:

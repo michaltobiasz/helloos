@@ -321,7 +321,7 @@ def return_button(targets, entry):
 
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.3.2"):
+    if previous and (first_login or previous.get("version") == "2.3.3"):
         print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
@@ -375,6 +375,8 @@ def install(first_login):
                            if entry[1].endswith(("/show-command-logout", "/show-command-logoutuser",
                                                  "/confirm-session-command", "/show-command-shutdown"))]
     changes.extend(tray_settings())
+    if previous and previous.get("version") == "2.3.2":
+        changes = extra
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)
         if current.returncode and prop in properties(channel):
@@ -391,7 +393,7 @@ def install(first_login):
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.3.2"
+    saved["version"] = "2.3.3"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)
