@@ -101,8 +101,8 @@ XfdesktopIconView.view {
 """.replace("POWER_URI", POWER.as_uri())
 
 
-CSS = (CSS22.replace("shutdown, session, spacer", "logout, shutdown, spacer")
-       .replace("nth-child(3):nth-last-child(3)", "nth-child(4):nth-last-child(2)")
+CSS = (CSS22.replace("shutdown, session, spacer", "session, spacer")
+       .replace("nth-child(3):nth-last-child(3)", "nth-child(3):nth-last-child(2)")
        .replace("padding: 2px 10px;", "padding: 2px 14px; background-image:none; background-color:#064885; color:white; border-radius:9px;")
        .replace("font-size: 17pt; font-weight: bold;", "font-size: 18pt; font-weight: bold; color:white;")
        .replace("padding: 6px 9px;", "padding: 9px 10px;")
@@ -205,10 +205,10 @@ def large_controls():
                              ("show-button-icon", True), ("show-button-title", True),
                              ("launcher-show-description", False),
                              ("show-command-settings", True), ("show-command-lockscreen", True),
-                             ("show-command-switchuser", False), ("show-command-logoutuser", True),
-                             ("show-command-restart", False), ("show-command-shutdown", True),
+                             ("show-command-switchuser", False), ("show-command-logoutuser", False),
+                             ("show-command-restart", False), ("show-command-shutdown", False),
                              ("show-command-suspend", False), ("show-command-hibernate", False),
-                             ("show-command-logout", False),
+                             ("show-command-logout", True),
                              ("confirm-session-command", True)):
             yield channel, plugin + "/" + key, "bool", str(enabled).lower()
 
@@ -276,7 +276,7 @@ def artwork():
     painter.drawArc(10, 16, 28, 28, 125 * 16, 290 * 16)
     painter.drawLine(24, 11, 24, 29)
     painter.setPen(ui.QColor("white"))
-    label = "Wyłącz komputer" if ui.LANG == "pl" else "Shut down"
+    label = "Wyłącz lub wyloguj" if ui.LANG == "pl" else "Power options"
     font = ui.QFont("Noto Sans", -1, ui.QFont.Bold)
     font.setPixelSize(23)
     while ui.QFontMetrics(font).horizontalAdvance(label) > 212:

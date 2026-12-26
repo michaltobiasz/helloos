@@ -56,9 +56,9 @@ assert str(STATE / 'helloos_start.py') in auto.read_text()
 assert (STATE / 'helloos_start.py').read_bytes() == (ROOT / 'start-screen/helloos_start.py').read_bytes()
 assert xf("/menu-height") == "760"
 assert xf("/position-commands-alternate") == "true"
-assert xf("/show-command-shutdown") == "true"
-assert xf("/show-command-logout") == "false"
-assert xf("/show-command-logoutuser") == "true"
+assert xf("/show-command-shutdown") == "false"
+assert xf("/show-command-logout") == "true"
+assert xf("/show-command-logoutuser") == "false"
 assert xf("/confirm-session-command") == "true"
 assert "#whiskermenu-window" in style.read_text()
 assert xf("/button-title") == "Start"
