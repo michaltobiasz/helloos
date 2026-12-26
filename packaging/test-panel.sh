@@ -6,11 +6,13 @@ panel -n -p /configver -t int -s 2
 panel -n -a -p /panels -t int -s 1
 panel -n -p /panels/panel-1/position -t string -s 'p=10;x=960;y=1040'
 panel -n -p /panels/panel-1/length -t uint -s 100
-panel -n -p /panels/panel-1/plugin-ids -a -t int -s 12 -t int -s 13 -t int -s 10
+panel -n -p /panels/panel-1/plugin-ids -a -t int -s 12 -t int -s 13 -t int -s 9 -t int -s 10
 panel -n -p /plugins/plugin-12 -t string -s whiskermenu
 panel -n -p /plugins/plugin-13 -t string -s tasklist
 panel -n -p /plugins/plugin-11 -t string -s systray
 panel -n -p /plugins/plugin-10 -t string -s clock
+panel -n -p /plugins/plugin-9 -t string -s separator
+panel -n -p /plugins/plugin-9/expand -t bool -s true
 /usr/bin/python3 -I /usr/share/helloos-update/config/appearance.py
 test "$(panel -p /plugins/plugin-11/single-row)" = true
 test "$(panel -p /plugins/plugin-11/icon-size)" = 36

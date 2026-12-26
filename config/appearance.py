@@ -101,7 +101,9 @@ XfdesktopIconView.view {
 """.replace("POWER_URI", POWER.as_uri())
 
 
-CSS = (CSS22.replace("padding: 2px 10px;", "padding: 2px 14px; background-image:none; background-color:#064885; color:white; border-radius:9px;")
+CSS = (CSS22.replace("shutdown, session, spacer", "logout, shutdown, spacer")
+       .replace("nth-child(3):nth-last-child(3)", "nth-child(4):nth-last-child(2)")
+       .replace("padding: 2px 10px;", "padding: 2px 14px; background-image:none; background-color:#064885; color:white; border-radius:9px;")
        .replace("font-size: 17pt; font-weight: bold;", "font-size: 18pt; font-weight: bold; color:white;")
        .replace("padding: 6px 9px;", "padding: 9px 10px;")
        .replace("min-width: 218px;", "min-width: 266px;")
@@ -203,10 +205,10 @@ def large_controls():
                              ("show-button-icon", True), ("show-button-title", True),
                              ("launcher-show-description", False),
                              ("show-command-settings", True), ("show-command-lockscreen", True),
-                             ("show-command-switchuser", False), ("show-command-logoutuser", False),
+                             ("show-command-switchuser", False), ("show-command-logoutuser", True),
                              ("show-command-restart", False), ("show-command-shutdown", True),
                              ("show-command-suspend", False), ("show-command-hibernate", False),
-                             ("show-command-logout", True),
+                             ("show-command-logout", False),
                              ("confirm-session-command", True)):
             yield channel, plugin + "/" + key, "bool", str(enabled).lower()
 
@@ -369,7 +371,9 @@ def install(first_login):
     snapshot = saved["files"].copy()
     changes = list(large_controls() if previous else settings()) + extra
     if previous and previous.get("version") in ("2.2.0","2.3.0","2.3.1"):
-        changes = extra
+        changes = extra + [entry for entry in large_controls()
+                           if entry[1].endswith(("/show-command-logout", "/show-command-logoutuser",
+                                                 "/confirm-session-command", "/show-command-shutdown"))]
     changes.extend(tray_settings())
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)

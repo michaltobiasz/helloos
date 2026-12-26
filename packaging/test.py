@@ -57,6 +57,9 @@ assert (STATE / 'helloos_start.py').read_bytes() == (ROOT / 'start-screen/helloo
 assert xf("/menu-height") == "760"
 assert xf("/position-commands-alternate") == "true"
 assert xf("/show-command-shutdown") == "true"
+assert xf("/show-command-logout") == "false"
+assert xf("/show-command-logoutuser") == "true"
+assert xf("/confirm-session-command") == "true"
 assert "#whiskermenu-window" in style.read_text()
 assert xf("/button-title") == "Start"
 assert "google-chrome.desktop" in xf("/favorites")
