@@ -75,3 +75,40 @@ click(w.undo)
 assert xf("/menu-height") == "500"
 assert not BACKUP.exists() and auto.read_bytes() == original.read_bytes()
 print("Installed package: GUI apply and restore OK")
+
+# Upgrade an existing 2.2 account, preserving custom tiles and panel order.
+ids = ['xfconf-query','-c','xfce4-panel','-p','/panels/panel-1/plugin-ids']
+subprocess.check_call(ids+['-n','-a','-t','int','-s','12','-t','int','-s','13'])
+custom = profile.with_name('tiles.json')
+custom.write_text('{"columns":3,"items":[{"kind":"web","name":"Onet","target":"https://www.onet.pl"}]}')
+old = custom.read_bytes()
+(STATE/'helloos_start.py').write_text('# 2.2')
+BACKUP.write_text(json.dumps({"version":"2.2.0","files":{},"settings":[]}))
+w.reset()
+click(w.apply)
+assert custom.read_bytes() == old
+assert (STATE/'helloos_start.py').read_bytes() == (ROOT/'start-screen/helloos_start.py').read_bytes()
+assert subprocess.check_output(ids,text=True).split()[-3:] == ['12','14','13']
+click(w.undo)
+assert subprocess.check_output(ids,text=True).split()[-2:] == ['12','13']
+assert custom.read_bytes() == old
+custom.unlink()
+sys.path.insert(0,str(ROOT/'start-screen'))
+import helloos_start as ui
+win = ui.StartScreen()
+editor = ui.Editor(win)
+form = ui.TileForm(editor,dict(kind='web',name='Onet'))
+form.target.setText('www.onet.pl')
+form.finish()
+assert form.item['target']=='https://www.onet.pl'
+assert ui.command(form.item)[-1]=='https://www.onet.pl'
+assert not ui.web_url('file:///etc/passwd')
+editor.put(form.item,editor.list.item(0))
+editor.cols.setCurrentIndex(2)
+editor.save()
+assert ui.load_tiles()['items'][0]['name']=='Onet'
+assert ui.load_tiles()['columns']==4
+editor.toggle()
+editor.save()
+assert ui.load_tiles()['items'][0]['hidden']
+custom.unlink()

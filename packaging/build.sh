@@ -16,7 +16,7 @@ Priority: optional
 Architecture: all
 Maintainer: HelloOS <michaltobiasz@users.noreply.github.com>
 Homepage: https://github.com/michaltobiasz/helloos
-Depends: python3 (>= 3.9), python3-pyqt5, libqt5svg5 | libqt5svg5t64, xfconf
+Depends: python3 (>= 3.9), python3-pyqt5, libqt5svg5 | libqt5svg5t64, xfconf, zenity, gnome-calculator | mate-calc | galculator | qalculate-gtk
 Description: HelloOS desktop update for Linux Mint XFCE
  Graphical per-user launcher and appearance update with rollback.
 CONTROL

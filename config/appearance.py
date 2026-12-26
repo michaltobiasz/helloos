@@ -165,12 +165,12 @@ def large_controls():
 
 
 def write(channel, prop, kind, value):
-    if kind == "array" and value:
+    if kind in ("array","ids") and value:
         args = ["-p", prop, "-a"]
         if prop not in properties(channel):
             args.append("-n")
         for entry in value:
-            args.extend(["-t", "string", "-s", entry])
+            args.extend(["-t", "int" if kind == "ids" else "string", "-s", entry])
         result = query(channel, *args)
     elif value is None or (kind == "array" and not value):
         if prop not in properties(channel):
@@ -239,10 +239,34 @@ def artwork():
     app.quit()
 
 
+def return_button(targets, entry):
+    channel = 'xfce4-panel'
+    props = properties(channel)
+    used = {int(m[1]) for p in props if (m := re.match(r'/plugins/plugin-(\d+)', p))}
+    for path in sorted(props):
+        if not re.fullmatch(r'/panels/panel-\d+/plugin-ids', path):
+            continue
+        ids = re.findall(r'(?m)^\s*(\d+)\s*$', query(channel, '-p', path).stdout)
+        for pos, plugin in enumerate(ids):
+            if query(channel, '-p', '/plugins/plugin-'+plugin).stdout.strip() != 'whiskermenu':
+                continue
+            number = max(used.union(map(int,ids)))+1
+            while (HOME/f'.config/xfce4/panel/launcher-{number}').exists():
+                number += 1
+            base = f'/plugins/plugin-{number}'
+            targets[f'.config/xfce4/panel/launcher-{number}/helloos-start.desktop'] = entry
+            ids.insert(pos+1,str(number))
+            return [(channel,base,'string','launcher'),
+                    (channel,base+'/items','array',['helloos-start.desktop']),
+                    (channel,base+'/show-label','bool','true'),
+                    (channel,path,'ids',ids)]
+    return []
+
+
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.2.0"):
-        print("HelloOS 2.2 jest już skonfigurowany.")
+    if previous and (first_login or previous.get("version") == "2.3.0"):
+        print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
         raise RuntimeError("Nietypowa ścieżka katalogu domowego")
@@ -252,21 +276,23 @@ def install(first_login):
     if style.is_symlink():
         raise RuntimeError("Plik gtk.css jest dowiązaniem. Pozostawiono bez zmian.")
     original_css = style.read_bytes().decode() if style.exists() else ""
-    targets = {STYLE: original_css.replace(OLD_CSS, "") + CSS}
-    if previous and (STATE / "appearance.py").is_file():
-        shutil.copyfile(__file__, STATE / "appearance.py")
-    if not first_login and not previous:
-        shutil.copyfile(SOURCE, STATE / "helloos_start.py")
-        shutil.copyfile(__file__, STATE / "appearance.py")
+    targets = {STYLE: original_css.replace(OLD_CSS, "").replace(CSS, "") + CSS}
+    extra = []
+    if not first_login:
+        targets[str((STATE / "helloos_start.py").relative_to(HOME))] = SOURCE.read_text()
+        targets[str((STATE / "appearance.py").relative_to(HOME))] = Path(__file__).read_text()
         entry = (ROOT / "config/helloos-start.desktop").read_text()
         entry = entry.replace("Exec=/usr/local/bin/helloos-start",
                               'Exec=/usr/bin/python3 "' + str(STATE / "helloos_start.py") + '"')
         entry = entry.replace("Icon=go-home", "Icon=" + str(STATE / "logo.png"))
+        entry = entry.replace("Name[pl]=Ekran startowy", "Name[pl]=Wróć do HelloOS").replace("Name=Start screen", "Name=Back to HelloOS")
         targets[".local/share/applications/helloos-start.desktop"] = entry
+        extra = return_button(targets, entry)
         if shutil.which("xdg-user-dir"):
             desktop = Path(subprocess.check_output(["xdg-user-dir", "DESKTOP"], text=True).strip())
             shortcut = desktop / "helloos-start.desktop"
-            if shortcut.is_file() and shortcut.resolve().is_relative_to(HOME) and "Exec=/usr/local/bin/helloos-start" in shortcut.read_text():
+            if (desktop != HOME and desktop.is_absolute() and desktop.resolve().is_relative_to(HOME)
+                    and (not shortcut.exists() or "helloos-start" in shortcut.read_text() or "helloos_start.py" in shortcut.read_text())):
                 targets[str(shortcut.relative_to(HOME))] = entry
         auto = ".config/autostart/helloos-start.desktop"
         if (HOME / auto).is_file():
@@ -279,12 +305,17 @@ def install(first_login):
         if target.is_symlink():
             raise RuntimeError(f"Dowiązanie symboliczne: {target}")
         saved["files"][path] = target.read_bytes().hex() if target.exists() else None
-    changes = list(large_controls() if previous else settings())
+    snapshot = saved["files"].copy()
+    changes = list(large_controls() if previous else settings()) + extra
+    if previous and previous.get("version") == "2.2.0":
+        changes = extra
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)
         if current.returncode and prop in properties(channel):
             raise RuntimeError(current.stderr)
         old = None if current.returncode else current.stdout.rstrip("\n")
+        if kind == "ids" and old is not None:
+            old = re.findall(r'(?m)^\s*(\d+)\s*$', old)
         if kind == "array" and old is not None:
             old = read_list(old)
         saved["settings"].append([channel, prop, kind, old])
@@ -294,7 +325,7 @@ def install(first_login):
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.2.0"
+    saved["version"] = "2.3.0"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)
@@ -303,6 +334,8 @@ def install(first_login):
             dest = HOME / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(entry)
+            if dest.name == "helloos-start.desktop" and not path.startswith((".config/", ".local/")):
+                dest.chmod(dest.stat().st_mode | 0o100)
             if dest.name == "helloos-start.desktop" and dest.stat().st_mode & 0o100 and shutil.which("gio"):
                 import hashlib
                 subprocess.run(["gio", "set", str(dest), "metadata::xfce-exe-checksum",
@@ -313,6 +346,12 @@ def install(first_login):
         if previous:
             for item in reversed(before_changes):
                 write(*item)
+            for name, old in snapshot.items():
+                target = HOME / name
+                if old is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    target.write_bytes(bytes.fromhex(old))
             if original_css or style.exists():
                 style.write_bytes(original_css.encode())
             BACKUP.write_text(json.dumps(previous))

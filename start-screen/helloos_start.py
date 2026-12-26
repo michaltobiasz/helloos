@@ -44,7 +44,7 @@ TEXTS = {
         "internet": "Internet", "documents": "Dokumenty", "notepad": "Notatnik",
         "paint": "Paint", "scratch": "Scratch", "videos": "Filmy",
         "pictures": "Zdjęcia", "help": "Pomoc zdalna", "shutdown": "Wyłącz komputer",
-        "desktop": "Zwykły pulpit", "opening": "Otwieram…", "title": "Ekran startowy",
+        "desktop": "Pulpit komputera", "opening": "Otwieram…", "title": "Ekran główny",
         "yes": "Tak", "no": "Nie", "turn_off": "Wyłącz",
         "confirm_shutdown": "Czy na pewno wyłączyć komputer?",
         "not_installed": "Program „{}” nie jest zainstalowany.\nPoproś kogoś o pomoc.",
@@ -159,10 +159,10 @@ TILES = {
 
 # The profile is chosen by install.sh (--profile) and stored in ~/.config/helloos/profile
 PROFILES = {
-    "senior": ["internet", "documents", "videos", "pictures", "help", "shutdown"],
+    "senior": ["internet", "documents", "notepad", "paint", "calculator", "videos", "pictures", "calendar", "shutdown"],
     "child": ["internet", "documents", "notepad", "paint", "scratch", "shutdown"],
-    "all": ["internet", "documents", "notepad", "paint", "scratch",
-            "videos", "pictures", "help", "shutdown"],
+    "all": ["internet", "documents", "notepad", "paint", "calculator",
+            "videos", "pictures", "calendar", "shutdown"],
 }
 PROFILE_ALIASES = {"dziecko": "child", "wszystko": "all"}
 
@@ -273,7 +273,7 @@ def landscape(p, width, height):
     p.restore()
 
 
-def fitted(p, rect, text, pixels, bold=True):
+def fitted(p, rect, text, pixels, bold=True, ink="#10294b"):
     font = QFont("Noto Sans")
     font.setBold(bold)
     font.setPixelSize(max(1, pixels))
@@ -282,13 +282,330 @@ def fitted(p, rect, text, pixels, bold=True):
                 rect.height()/max(1, metrics.height()))
     font.setPixelSize(max(1, int(pixels * ratio)))
     p.setFont(font)
-    p.setPen(QColor("#10294b"))
+    p.setPen(QColor(ink))
     p.drawText(rect, Qt.AlignCenter, text)
+
+
+import json
+from pathlib import Path
+from PyQt5.QtCore import QUrl, QSettings, QSaveFile, QIODevice
+from PyQt5.QtWidgets import (QListWidget, QListWidgetItem, QComboBox, QLineEdit,
+    QFileDialog, QFormLayout, QMessageBox, QCheckBox, QAbstractItemView, QColorDialog)
+from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkRequest
+
+CONFIG = Path(CONFIG_DIR) / 'tiles.json'
+T.update(calculator='Kalkulator' if LANG == 'pl' else 'Calculator',
+         calendar='Kalendarz' if LANG == 'pl' else 'Calendar')
+TILES.update(calculator=('accessories-calculator', '', lambda: first_available(
+    ['gnome-calculator'], ['mate-calc'], ['galculator'], ['xcalc'],
+    ['qalculate-gtk'])),
+    calendar=('x-office-calendar', '', lambda: first_available(
+        ['gnome-calendar'], ['orage'], ['zenity', '--calendar', '--title=Kalendarz'])))
+ART['calculator'] = ('#4589ff','#2042a7','<rect x="14" y="4" width="72" height="92" rx="11"/><rect x="23" y="14" width="54" height="21" rx="4" fill="white"/>' + ''.join(f'<circle cx="{x}" cy="{y}" r="6" fill="white"/>' for x in (31,50,69) for y in (48,66,84)))
+ART['calendar'] = ('#ff8368','#cf1951','<rect x="6" y="14" width="88" height="78" rx="12"/><rect x="12" y="36" width="76" height="50" rx="7" fill="white"/><path d="M30 7V20M70 7V20" stroke="#264278" stroke-width="8"/>' + ''.join(f'<circle cx="{x}" cy="{y}" r="6" fill="#264278"/>' for x in (30,50,70) for y in (52,71)))
+PASTELS.update(calculator='#e2edff', calendar='#ffe7dd')
+
+
+def defaults():
+    return dict(columns=3, items=[dict(kind=k, name=T[k]) for k in ACTIVE])
+
+
+def web_url(value):
+    value = value.strip()
+    if '://' not in value:
+        value = 'https://' + value
+    url = QUrl(value)
+    if (url.isValid() and url.scheme() in ('https', 'http') and url.host()
+            and not url.userInfo() and not url.host().startswith('-')):
+        return bytes(url.toEncoded()).decode()
+    return ''
+
+
+def load_tiles():
+    try:
+        data = json.loads(CONFIG.read_text())
+        items = data['items']
+        if (data['columns'] in (2, 3, 4) and isinstance(items, list)
+                and all(isinstance(i, dict) and isinstance(i.get('name'), str)
+                        and i.get('kind') in (*TILES, 'web', 'app', 'file', 'folder')
+                        and all(isinstance(i.get(k, ''), str) for k in ('target','icon','color'))
+                        for i in items) and any(not i.get('hidden') for i in items)):
+            return data
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return defaults()
+
+
+def save_tiles(data):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(data, ensure_ascii=False, indent=2).encode()
+    file = QSaveFile(str(CONFIG))
+    if not file.open(QIODevice.WriteOnly) or file.write(raw) != len(raw) or not file.commit():
+        raise OSError(file.errorString())
+
+
+def applications():
+    found = {}
+    for folder in ['/usr/share', '/usr/local/share', '/var/lib/flatpak/exports/share',
+                   str(Path.home()/'.local/share'), str(Path.home()/'.local/share/flatpak/exports/share')]:
+        for path in (Path(folder)/'applications').glob('*.desktop'):
+            entry = QSettings(str(path), QSettings.IniFormat)
+            entry.setIniCodec('UTF-8')
+            entry.beginGroup('Desktop Entry')
+            name = entry.value('Name[pl]') or entry.value('Name')
+            if (isinstance(name, str) and entry.value('Type') == 'Application'
+                    and str(entry.value('NoDisplay')).lower() != 'true'
+                    and str(entry.value('Hidden')).lower() != 'true'):
+                found[str(path)] = (name, str(entry.value('Icon', '')))
+    return found
+
+
+def command(item):
+    kind, target = item['kind'], item.get('target', '')
+    if kind == 'web':
+        url = web_url(target)
+        if url:
+            return (browser() or ['xdg-open']) + [url]
+    elif kind == 'app':
+        if target in applications():
+            return ['gio', 'launch', target]
+    elif kind in ('file','folder'):
+        path = Path(target)
+        if path.is_absolute() and (path.is_dir() if kind == 'folder' else path.is_file()):
+            return ['xdg-open', str(path)]
+    elif kind in TILES and kind != 'shutdown':
+        return TILES[kind][2]()
+
+
+def icon_key(item):
+    return {'web':'internet','folder':'documents','file':'notepad','app':'logo'}.get(item['kind'], item['kind'])
+
+
+def picture(item):
+    icon = item.get('icon','')
+    if icon in ART:
+        return QIcon(illustration(icon, 256))
+    if icon:
+        result = QIcon(icon) if os.path.isabs(icon) else QIcon.fromTheme(icon)
+        if not result.pixmap(64).isNull():
+            return result
+    return QIcon(illustration(icon_key(item), 256))
+
+
+class TileForm(QDialog):
+    def __init__(self, parent, item):
+        super().__init__(parent)
+        self.setWindowTitle('Ustawienia kafelka')
+        self.resize(600, 390)
+        form = QFormLayout(self)
+        self.kind = QComboBox()
+        for key, label in [('web','Strona internetowa'),('app','Aplikacja'),('folder','Folder'),('file','Plik')]:
+            self.kind.addItem(label, key)
+        for key in TILES:
+            self.kind.addItem(T[key], key)
+        self.kind.setCurrentIndex(self.kind.findData(item['kind']))
+        form.addRow('Rodzaj', self.kind)
+        self.name = QLineEdit(item['name'])
+        self.name.setMaxLength(40)
+        form.addRow('Podpis', self.name)
+        self.target = QLineEdit(item.get('target',''))
+        self.target.setPlaceholderText('np. https://www.onet.pl')
+        self.browse = QPushButton('Wybierz…')
+        self.browse.clicked.connect(self.pick)
+        row = QHBoxLayout()
+        row.addWidget(self.target)
+        row.addWidget(self.browse)
+        self.address = QLabel()
+        form.addRow(self.address, row)
+        self.apps = QComboBox()
+        self.installed = applications()
+        for path, (name, icon) in sorted(self.installed.items(), key=lambda pair: pair[1][0].lower()):
+            self.apps.addItem(QIcon.fromTheme(icon), name, path)
+        self.apps.setCurrentIndex(self.apps.findData(self.target.text()))
+        self.apps.activated.connect(lambda: self.name.setText(self.apps.currentText()))
+        form.addRow(self.apps)
+        self.icon = item.get('icon','')
+        self.color = item.get('color','')
+        self.icon_button = QPushButton('Wybierz obraz…')
+        self.icon_button.clicked.connect(self.pick_icon)
+        self.auto = QPushButton('Automatyczna')
+        self.auto.clicked.connect(lambda: self.set_icon(''))
+        self.bg = QPushButton('Kolor tła')
+        self.bg.clicked.connect(self.pick_bg)
+        row = QHBoxLayout()
+        for button in (self.icon_button, self.auto, self.bg):
+            row.addWidget(button)
+        form.addRow('Wygląd', row)
+        self.hidden = QCheckBox('Ukryj ten kafelek')
+        self.hidden.setChecked(bool(item.get('hidden')))
+        form.addRow(self.hidden)
+        self.tip = QLabel('Przy automatycznej ikonie pobierzemy /favicon.ico ze strony po zatwierdzeniu.')
+        self.tip.setWordWrap(True)
+        form.addRow(self.tip)
+        row = QHBoxLayout()
+        for label, fn in [('Anuluj', self.reject), ('Gotowe', self.finish)]:
+            button = QPushButton(label)
+            button.clicked.connect(fn)
+            row.addWidget(button)
+        form.addRow(row)
+        self.kind.currentIndexChanged.connect(self.changed)
+        self.changed(initial=True)
+
+    def changed(self, index=None, initial=False):
+        k = self.kind.currentData()
+        if not initial:
+            self.target.clear()
+            self.apps.setCurrentIndex(-1)
+            self.name.setText(T.get(k,''))
+            self.icon = self.color = ''
+        self.address.setText('Adres' if k == 'web' else 'Ścieżka' if k in ('file','folder') else '')
+        self.target.setVisible(k in ('web','file','folder'))
+        self.browse.setVisible(k in ('file','folder'))
+        self.apps.setVisible(k == 'app')
+        self.tip.setVisible(k == 'web')
+        self.bg.setStyleSheet('background:'+ (self.color or PASTELS.get(k,'#e5f4ff')))
+        self.set_icon(self.icon)
+
+    def set_icon(self, icon):
+        self.icon = icon
+        self.icon_button.setIcon(picture(dict(kind=self.kind.currentData(),icon=icon)))
+        self.icon_button.setIconSize(QSize(36,36))
+
+    def pick(self):
+        path = (QFileDialog.getExistingDirectory(self,'Folder') if self.kind.currentData() == 'folder'
+                else QFileDialog.getOpenFileName(self,'Plik')[0])
+        if path:
+            self.target.setText(path)
+            self.name.setText(Path(path).name)
+
+    def pick_icon(self):
+        path = QFileDialog.getOpenFileName(self,'Ikona', '', 'Obrazy (*.png *.jpg *.jpeg *.ico *.webp *.svg)')[0]
+        if path:
+            self.set_icon(path)
+
+    def pick_bg(self):
+        color = QColorDialog.getColor(QColor(self.color or '#e5f4ff'), self)
+        if color.isValid():
+            self.color = color.name()
+            self.bg.setStyleSheet('background:'+self.color+';color:'+('white' if color.lightness()<135 else 'black'))
+
+    def finish(self):
+        k = self.kind.currentData()
+        target = self.apps.currentData() if k == 'app' else self.target.text().strip()
+        if k == 'web':
+            target = web_url(target)
+        if k in ('web','app','file','folder') and not target:
+            QMessageBox.warning(self,'Kafelek','Podaj poprawny adres lub wybierz element.')
+            return
+        name = self.name.text().strip() or QUrl(target).host()
+        if not name:
+            QMessageBox.warning(self,'Kafelek','Wpisz podpis.')
+            return
+        self.item = dict(kind=k, name=name, target=target, color=self.color,
+                         icon=self.icon, hidden=self.hidden.isChecked())
+        if k == 'app' and not self.icon:
+            self.item['icon'] = self.installed[target][1]
+        self.accept()
+
+
+class Editor(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle('Dostosuj ekran główny')
+        self.setStyleSheet('QDialog{background:#edf7ff} QPushButton,QComboBox,QLineEdit{padding:6px} QListWidget::item{padding:5px}')
+        self.setFont(QFont('Noto Sans', 12))
+        self.resize(740, min(740, parent.height()-60))
+        layout = QVBoxLayout(self)
+        top = QHBoxLayout()
+        top.addWidget(QLabel('Układ • kolumny × wiersze'))
+        self.cols = QComboBox()
+        self.cols.addItems(['2 × 3','3 × 3','4 × 3'])
+        top.addWidget(self.cols)
+        layout.addLayout(top)
+        layout.addWidget(QLabel('Przeciągnij, aby zmienić kolejność. Kliknij dwukrotnie, aby edytować.'))
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+        self.list = QListWidget()
+        self.list.setIconSize(QSize(34,34))
+        self.list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.list.itemDoubleClicked.connect(lambda: self.edit(False))
+        body.addWidget(self.list, 1)
+        side = QVBoxLayout()
+        body.addLayout(side)
+        bottom = QHBoxLayout()
+        layout.addLayout(bottom)
+        for where, title, action in [
+                (side,'+ Dodaj kafelek',lambda: self.edit(True)),
+                (side,'Edytuj',lambda: self.edit(False)),
+                (side,'Ukryj / pokaż',self.toggle),
+                (side,'Usuń',lambda: (self.list.takeItem(self.list.currentRow()), self.refresh())),
+                (bottom,'Przywróć domyślne',lambda: self.fill(defaults())),
+                (bottom,'Anuluj',self.reject),(bottom,'Zapisz',self.save)]:
+            button = QPushButton(title)
+            button.clicked.connect(action)
+            where.addWidget(button)
+        side.addStretch()
+        self.count = QLabel()
+        side.addWidget(self.count)
+        self.cols.currentIndexChanged.connect(self.refresh)
+        self.fill(load_tiles())
+
+    def refresh(self):
+        count = sum(not it.get('hidden') for it in self.items())
+        self.count.setText(f'Widoczne  {count} / {3*(2+self.cols.currentIndex())}')
+
+    def items(self):
+        return [self.list.item(i).data(Qt.UserRole) for i in range(self.list.count())]
+
+    def fill(self, data):
+        self.list.clear()
+        self.cols.setCurrentIndex(data['columns']-2)
+        for item in data['items']:
+            self.put(item)
+        self.list.setCurrentRow(0)
+        self.refresh()
+
+    def put(self, item, row=None):
+        if row is None:
+            row = QListWidgetItem(self.list)
+        row.setData(Qt.UserRole, item)
+        row.setText(item['name'] + ('   (ukryty)' if item.get('hidden') else ''))
+        row.setIcon(picture(item))
+        self.list.setCurrentItem(row)
+        self.refresh()
+
+    def toggle(self):
+        row = self.list.currentItem()
+        if row:
+            item = row.data(Qt.UserRole)
+            item['hidden'] = not item.get('hidden')
+            self.put(item,row)
+
+    def edit(self, new):
+        row = None if new else self.list.currentItem()
+        if not new and not row:
+            return
+        dialog = TileForm(self, dict(kind='web',name='') if new else row.data(Qt.UserRole))
+        if dialog.exec_():
+            self.put(dialog.item,row)
+
+    def save(self):
+        data = dict(columns=self.cols.currentIndex()+2, items=self.items())
+        if not 1 <= sum(not i.get('hidden') for i in data['items']) <= data['columns']*3:
+            QMessageBox.warning(self,'Układ','Zostaw co najmniej jeden kafelek. Jeśli brakuje miejsca, ukryj część kafelków lub wybierz większy układ.')
+            return
+        try:
+            save_tiles(data)
+        except OSError as error:
+            QMessageBox.warning(self,'Zapis',str(error))
+            return
+        self.accept()
 
 
 class Tile(QPushButton):
     def __init__(self, key, icon):
         super().__init__(T[key])
+        self.color = PASTELS[key]
         self.key = key
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.setCursor(Qt.PointingHandCursor)
@@ -306,12 +623,12 @@ class Tile(QPushButton):
         p.drawRoundedRect(box.translated(0, 5), radius, radius)
         active = self.hasFocus() or self.underMouse()
         p.setPen(QPen(QColor("#005ea8" if active else "#ffffff"), 4 if active else 2))
-        bg = QColor(PASTELS[self.key] if self.isEnabled() else "#dce6ee")
+        bg = QColor(self.color if self.isEnabled() else "#dce6ee")
         p.setBrush(bg.darker(110) if self.isDown() else bg)
         p.drawRoundedRect(box, radius, radius)
         size = min(int(h*.57), w//2, 184)
         self.picture.paint(p, (w-size)//2, h//12, size, size)
-        fitted(p, QRect(14, int(h*.64), w-28, int(h*.27)), self.text(), min(44, h//6))
+        fitted(p, QRect(14, int(h*.64), w-28, int(h*.27)), self.text(), min(44, h//6), ink="white" if bg.lightness()<135 else "#10294b")
 
 
 class StartScreen(QWidget):
@@ -327,32 +644,99 @@ class StartScreen(QWidget):
         self.desktop.setStyleSheet(
             "QPushButton{background:white;color:#10294b;border:2px solid #2279ba;border-radius:14px;}"
             "QPushButton:hover,QPushButton:focus{background:#d6edff;border:4px solid #005ea8;}")
+        self.edit = QPushButton('⚙  Dostosuj ekran główny' if LANG == 'pl' else 'Customize home', self)
+        self.edit.setStyleSheet(self.desktop.styleSheet())
+        self.edit.clicked.connect(self.customize)
+        self.network = QNetworkAccessManager(self)
         self.grid = QGridLayout(self)
         self.grid.setSpacing(12)
-        for i, key in enumerate(ACTIVE):
-            icon, _, action = TILES[key]
-            tile = Tile(key, icon)
-            if action is None:
-                tile.clicked.connect(self.shut_down)
-            else:
-                tile.clicked.connect(
-                    lambda _=False, t=tile, a=action, n=T[key]: self.launch(t, a, n))
-            self.grid.addWidget(tile, i // 3, i % 3)
+        self.rebuild()
         self.update_clock()
         timer = QTimer(self)
         timer.timeout.connect(self.update_clock)
         timer.start(1000)
+
+    def customize(self):
+        if Editor(self).exec_():
+            self.rebuild()
+
+    def rebuild(self):
+        while self.grid.count():
+            widget = self.grid.takeAt(0).widget()
+            widget.hide()
+            widget.deleteLater()
+        data = load_tiles()
+        cols = data['columns']
+        visible = [i for i in data['items'] if not i.get('hidden')][:cols*3]
+        for col in range(4):
+            self.grid.setColumnStretch(col, int(col < cols))
+        for row in range(3):
+            self.grid.setRowStretch(row, int(row*cols < len(visible)))
+        for i, item in enumerate(visible):
+            key = item['kind']
+            tile = Tile(icon_key(item), '')
+            tile.picture = picture(item)
+            tile.setText(item['name'])
+            tile.color = item.get('color') or PASTELS.get(key,'#e1f1ff')
+            if key == 'shutdown':
+                tile.clicked.connect(self.shut_down)
+            else:
+                tile.clicked.connect(lambda _, t=tile, it=item: self.launch(t, lambda: command(it), it['name']))
+            self.grid.addWidget(tile, i//cols, i%cols)
+            if key == 'web' and not item.get('icon') and web_url(item.get('target','')):
+                self.favicon(tile, item['target'])
+
+    def favicon(self, tile, target):
+        import hashlib
+        url = QUrl(web_url(target))
+        url.setPath('/favicon.ico')
+        url.setQuery('')
+        url.setFragment('')
+        cache = Path(CONFIG_DIR)/'icons'/(hashlib.sha256(bytes(url.toEncoded())).hexdigest()+'.png')
+        if cache.is_file():
+            tile.picture = QIcon(str(cache))
+            return
+        req = QNetworkRequest(url)
+        req.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
+        reply = self.network.get(req)
+        reply.setReadBufferSize(524289)
+        reply.readyRead.connect(lambda: reply.abort() if reply.bytesAvailable()>524288 else None)
+        timer = QTimer(reply)
+        timer.setSingleShot(True)
+        timer.timeout.connect(reply.abort)
+        timer.start(5000)
+
+        def done():
+            reply.deleteLater()
+            if reply.error() or reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) != 200:
+                return
+            raw = bytes(reply.readAll())
+            pix = QPixmap()
+            if not (pix.loadFromData(raw,'ICO') or pix.loadFromData(raw,'PNG')):
+                return
+            try:
+                cache.parent.mkdir(parents=True,exist_ok=True)
+                pix.save(str(cache),'PNG')
+            except OSError:
+                pass
+            if tile in self.findChildren(Tile):
+                tile.picture = QIcon(pix)
+                tile.update()
+        reply.finished.connect(done)
 
     def resizeEvent(self, event):
         w, h = self.width(), self.height()
         pad = max(10, w//30)
         self.header = h//5
         self.grid.setContentsMargins(pad, self.header, pad, h//32)
-        self.desktop.setGeometry(w-pad-w//4, h//19, w//4, h//11)
+        self.desktop.setGeometry(w-pad-w*27//100, h//55, w*27//100, h//12)
         font = QFont("Noto Sans", -1, QFont.Bold)
-        font.setPixelSize(max(12, min(w//42, h//27)))
+        font.setPixelSize(max(12, min(w//50, h//32)))
         self.desktop.setFont(font)
         self.desktop.setIconSize(QSize(h//26, h//26))
+        self.edit.setGeometry(w-pad-w*27//100, h//9, w*27//100, h//15)
+        font.setPixelSize(max(11,min(w//65,h//40)))
+        self.edit.setFont(font)
         super().resizeEvent(event)
 
     def paintEvent(self, event):
@@ -388,6 +772,8 @@ class StartScreen(QWidget):
         tile.setText(T["opening"])
 
         def restore():
+            if tile not in self.findChildren(Tile):
+                return
             tile.setEnabled(True)
             tile.setText(name)
 

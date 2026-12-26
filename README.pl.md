@@ -2,6 +2,10 @@
 
 *[English version](README.md)*
 
+## HelloOS 2.3
+
+Po instalacji pakietu wybierz „Zastosuj HelloOS 2.3.0” i zaloguj się ponownie. Kliknij „Dostosuj ekran główny”, zaznacz kafelek i wybierz „Edytuj” → „Strona internetowa”. Wpisz nazwę i adres, kliknij „Gotowe” i „Zapisz”. Automatyczna ikona strony pochodzi z /favicon.ico, a w razie braku zostaje globus. Można wybrać własny obraz. Ustawienia są w ~/.config/helloos/tiles.json. Przycisk „Pulpit komputera” minimalizuje okno. „Wróć do HelloOS” przy Starcie otwiera je ponownie.
+
 ## HelloOS 2.2
 
 Na koncie z wersją 2.0 lub 2.1 kliknij „Zastosuj HelloOS 2.2.0” i zaloguj się ponownie. Menu Whisker otrzymuje przycisk Start, większy tekst, uproszczone ulubione i wyróżnione wyłączanie. Pulpit ukrywa ikony stałych dysków, bez zmiany uprawnień. Oryginalna lista ulubionych wraca po przywróceniu wyglądu.
