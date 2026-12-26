@@ -2,7 +2,9 @@
 
 *[English version](README.md)*
 
-## HelloOS 2.0
+## HelloOS 2.1
+
+Wersja 2.1 powiększa panel do 64 px i ikony pulpitu do 96 px. W menu Whisker przyciski sesji trafiają do lewego dolnego rogu przy wyszukiwarce. Z wersji 2.0 przejdź bezpośrednio przez „Zastosuj HelloOS 2.1.0”. Nie trzeba przywracać starego wyglądu.
 
 Pobierz [HelloOS-Update.deb](https://github.com/michaltobiasz/helloos/releases/latest/download/HelloOS-Update.deb). Zainstaluj dwuklikiem, otwórz z menu **Aktualizacja HelloOS** i kliknij **Zastosuj**. Wyloguj się i zaloguj ponownie. Aby cofnąć zmiany, użyj **Przywróć poprzedni wygląd** przed odinstalowaniem pakietu. Sprawdzanie aktualizacji otwiera wydanie na GitHubie po potwierdzeniu. Pobranie i instalacja następnej wersji są ręczne.
 

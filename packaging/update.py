@@ -60,10 +60,14 @@ class Update(QWidget):
 
     def reset(self):
         installed = BACKUP.exists()
-        self.apply.setEnabled(not installed)
+        upgrade = installed and json.loads(BACKUP.read_text()).get("version") != VERSION
+        self.apply.setEnabled(not installed or upgrade)
         self.undo.setEnabled(installed)
         self.status.setText('Kopia poprzednich ustawień jest dostępna.' if installed else
                             'Nowy ekran startowy, tapeta i ustawienia XFCE tylko dla tego konta. Zamknij okna menedżera plików. Zachowamy kopię ustawień.')
+
+        if upgrade:
+            self.status.setText('Powiększ pasek, ikony i menu. Wyłączanie znajdziesz na dole po lewej w menu Whisker. Zachowamy kopię z wersji 2.0.')
 
     def run(self, undo):
         if undo and QMessageBox.question(self, 'HelloOS', 'Przywrócić ustawienia zapisane przed aktualizacją?', QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
@@ -114,7 +118,7 @@ class Update(QWidget):
         if not newer:
             self.status.setText('Masz najnowszy pakiet HelloOS.')
             return
-        self.status.setText('Dostępna wersja ' + tag[8:] + '. Zainstaluj nowy pakiet .deb, następnie przywróć poprzedni wygląd i zastosuj nową wersję.')
+        self.status.setText('Dostępna wersja ' + tag[8:] + '. Zainstaluj nowy pakiet .deb, następnie zastosuj nową wersję.')
         if QMessageBox.question(self, 'HelloOS', 'Otworzyć opis zmian i pobieranie pakietu na GitHubie?') == QMessageBox.Yes:
             QDesktopServices.openUrl(QUrl('https://github.com/' + REPO + '/releases/tag/' + tag))
 

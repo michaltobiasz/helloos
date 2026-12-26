@@ -33,7 +33,6 @@ def settings():
     yield "xsettings", "/Gtk/CursorThemeSize", "int", "32"
     yield "xsettings", "/Xft/DPI", "int", "96"
     yield "xfwm4", "/general/title_font", "string", "Noto Sans Bold 11"
-    yield "xfce4-desktop", "/desktop-icons/icon-size", "uint", "64"
     yield "thunar", "/last-icon-view-zoom-level", "string", "THUNAR_ZOOM_LEVEL_150_PERCENT"
     for channel, prop, folder, marker, names in [
         ("xsettings", "/Net/ThemeName", "themes", "gtk-3.0/gtk.css",
@@ -47,14 +46,47 @@ def settings():
             if (Path("/usr/share") / folder / name / marker).is_file():
                 yield channel, prop, "string", name
                 break
-    panels = properties("xfce4-panel")
     yield "xfce4-panel", "/panels/dark-mode", "bool", "false"
-    for panel in sorted({m[0] for p in panels if (m := re.match(r"/panels/panel-\d+", p))}):
-        yield "xfce4-panel", panel + "/size", "uint", "48"
-        yield "xfce4-panel", panel + "/icon-size", "uint", "32"
+    yield from large_controls()
     for p in properties("xfce4-desktop"):
         if p.startswith("/backdrop/") and p.endswith("/last-image"):
             yield "xfce4-desktop", p, "string", str(STATE / "waves.png")
+
+
+STYLE = ".config/gtk-3.0/gtk.css"
+CSS = """
+/* HelloOS 2.1 start */
+#whiskermenu-window, #whiskermenu-window * { font-size: 15pt; }
+#whiskermenu-window .commands-area button { min-width: 46px; min-height: 46px; }
+#whiskermenu-window .commands-area image { -gtk-icon-transform: scale(1.3); }
+.xfce4-panel button, .xfce4-panel label { font-size: 13pt; }
+/* HelloOS 2.1 end */
+"""
+
+
+def large_controls():
+    yield "xfce4-desktop", "/desktop-icons/icon-size", "uint", "96"
+    yield "xfce4-desktop", "/desktop-icons/use-custom-font-size", "bool", "true"
+    yield "xfce4-desktop", "/desktop-icons/font-size", "double", "14"
+    channel = "xfce4-panel"
+    panels = properties(channel)
+    for panel in sorted({m[0] for p in panels if (m := re.match(r"/panels/panel-\d+", p))}):
+        yield channel, panel + "/size", "uint", "64"
+        yield channel, panel + "/icon-size", "uint", "48"
+    for plugin in sorted({m[0] for p in panels if (m := re.match(r"/plugins/plugin-\d+", p))}):
+        if query(channel, "-p", plugin).stdout.strip() != "whiskermenu":
+            continue
+        for key, size in (("menu-width", 1060), ("menu-height", 760),
+                          ("launcher-icon-size", 3), ("category-icon-size", 2)):
+            yield channel, plugin + "/" + key, "int", str(size)
+        for key, enabled in (("position-categories-horizontal", False),
+                             ("position-categories-alternate", True),
+                             ("position-commands-alternate", True),
+                             ("position-search-alternate", True),
+                             ("position-profile-alternate", False),
+                             ("show-command-shutdown", True),
+                             ("confirm-session-command", True)):
+            yield channel, plugin + "/" + key, "bool", str(enabled).lower()
 
 
 def write(channel, prop, kind, value):
@@ -76,6 +108,16 @@ def restore():
         write(*item)
     for name, old in data["files"].items():
         target = HOME / name
+        if name == STYLE and target.is_file():
+            # Preserve later edits to the user's GTK stylesheet.
+            current = target.read_bytes()
+            if CSS.encode() in current:
+                remaining = current.replace(CSS.encode(), b"", 1)
+                if remaining or old is not None:
+                    target.write_bytes(remaining)
+                else:
+                    target.unlink()
+            continue
         if old is None:
             target.unlink(missing_ok=True)
         else:
@@ -98,15 +140,20 @@ def artwork():
 
 
 def install(first_login):
-    if BACKUP.exists():
-        print("HelloOS 2 jest już skonfigurowany. Aby ponowić, użyj najpierw --undo.")
+    previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
+    if previous and (first_login or previous.get("version") == "2.1.0"):
+        print("HelloOS 2.1 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
         raise RuntimeError("Nietypowa ścieżka katalogu domowego")
     STATE.mkdir(parents=True, exist_ok=True)
-    artwork()
-    targets = {}
-    if not first_login:
+    if not previous:
+        artwork()
+    style = HOME / STYLE
+    if style.is_symlink():
+        raise RuntimeError("Plik gtk.css jest dowiązaniem. Pozostawiono bez zmian.")
+    targets = {STYLE: (style.read_bytes().decode() if style.exists() else "") + CSS}
+    if not first_login and not previous:
         shutil.copyfile(SOURCE, STATE / "helloos_start.py")
         shutil.copyfile(__file__, STATE / "appearance.py")
         entry = (ROOT / "config/helloos-start.desktop").read_text()
@@ -130,12 +177,18 @@ def install(first_login):
         if target.is_symlink():
             raise RuntimeError(f"Dowiązanie symboliczne: {target}")
         saved["files"][path] = target.read_bytes().hex() if target.exists() else None
-    changes = list(settings())
+    changes = list(large_controls() if previous else settings())
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)
         if current.returncode and prop in properties(channel):
             raise RuntimeError(current.stderr)
         saved["settings"].append([channel, prop, kind, None if current.returncode else current.stdout.rstrip("\n")])
+    if previous:
+        # Keep the original pre-2.0 values, including the user's old shortcuts.
+        known = {(c, p) for c, p, *_ in previous["settings"]}
+        saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
+        saved["files"].update(previous["files"])
+    saved["version"] = "2.1.0"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)
