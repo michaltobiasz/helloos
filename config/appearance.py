@@ -214,7 +214,31 @@ def large_controls():
             yield channel, plugin + "/" + key, "bool", str(enabled).lower()
 
 
+XAPP = "org.x.apps.xfce4-status-plugin"
+SYMBOLIC = "symbolic-icon-size"
+
+
+def xapp_size():
+    if not shutil.which("gsettings"):
+        return None
+    def read(*args):
+        result = subprocess.run(["gsettings", *args], capture_output=True, text=True)
+        return result.stdout.strip() if not result.returncode else ""
+    if XAPP not in read("list-schemas").splitlines():
+        return None
+    if read("writable", XAPP, SYMBOLIC) != "true":
+        return None
+    size = read("get", XAPP, SYMBOLIC)
+    return size if re.fullmatch(r"-?\d+", size) else None
+
+
 def write(channel, prop, kind, value):
+    if channel == XAPP and prop == SYMBOLIC:
+        if xapp_size() is not None:
+            subprocess.run(["gsettings", "set", XAPP, SYMBOLIC, value], check=True)
+            if xapp_size() != value:
+                raise RuntimeError("Nie udało się ustawić rozmiaru ikon XApp.")
+        return
     if kind in ("array","ids") and value:
         args = ["-p", prop, "-a"]
         if prop not in properties(channel):
@@ -360,7 +384,7 @@ def return_button(targets, entry):
 
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.3.4"):
+    if previous and (first_login or previous.get("version") == "2.3.5"):
         print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
@@ -414,7 +438,7 @@ def install(first_login):
                            if entry[1].endswith(("/show-command-logout", "/show-command-logoutuser",
                                                  "/confirm-session-command", "/show-command-shutdown"))]
     changes.extend(tray_settings())
-    if previous and previous.get("version") in ("2.3.2","2.3.3"):
+    if previous and previous.get("version") in ("2.3.2","2.3.3","2.3.4"):
         changes = extra + [row for row in tray_settings() if row[1].endswith(
             ("/single-row", "/square-icons", "/icon-size"))]
     for channel, prop, kind, value in changes:
@@ -427,13 +451,17 @@ def install(first_login):
         if kind == "array" and old is not None:
             old = read_list(old)
         saved["settings"].append([channel, prop, kind, old])
+    previous_size = xapp_size()
+    if previous_size is not None:
+        saved["settings"].append([XAPP, SYMBOLIC, "int", previous_size])
+        changes.append((XAPP, SYMBOLIC, "int", "44"))
     before_changes = list(saved["settings"])
     if previous:
         # Keep the original pre-2.0 values, including the user's old shortcuts.
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.3.4"
+    saved["version"] = "2.3.5"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)

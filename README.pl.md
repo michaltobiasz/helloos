@@ -4,9 +4,11 @@
 
 ## HelloOS 2.3
 
+Wersja 2.3.5 ustawia rozmiar symbolicznych ikon XApp na 44 px, jeśli wtyczka udostępnia tę opcję. Kolorowe ikony i Bluetooth pozostają bez zmian.
+
 W 2.3.2 zegar na pasku pokazuje większą godzinę i datę. W menu Start przycisk „Wyłącz lub wyloguj” otwiera okno wyboru akcji XFCE.
 
-Po instalacji pakietu wybierz „Zastosuj HelloOS 2.3.4” i zaloguj się ponownie. Kliknij „Ustawienia” → „Dostosuj ekran główny”, zaznacz kafelek i wybierz „Edytuj” → „Strona internetowa”. Wpisz nazwę i adres, kliknij „Gotowe” i „Zapisz”. W polu Ikona możesz zachować poprzednią grafikę, wybrać ikonę z galerii lub z dysku albo pobrać logo strony. Jeśli favicon.ico ma mniej niż 64 piksele na którymkolwiek boku, zostanie globus. Ustawienia są w ~/.config/helloos/tiles.json. Przycisk „Pulpit komputera” ukrywa okno i jego wpis na pasku. „Wróć do HelloOS” przy Starcie otwiera je ponownie.
+Po instalacji pakietu wybierz „Zastosuj HelloOS 2.3.5” i zaloguj się ponownie. Kliknij „Ustawienia” → „Dostosuj ekran główny”, zaznacz kafelek i wybierz „Edytuj” → „Strona internetowa”. Wpisz nazwę i adres, kliknij „Gotowe” i „Zapisz”. W polu Ikona możesz zachować poprzednią grafikę, wybrać ikonę z galerii lub z dysku albo pobrać logo strony. Jeśli favicon.ico ma mniej niż 64 piksele na którymkolwiek boku, zostanie globus. Ustawienia są w ~/.config/helloos/tiles.json. Przycisk „Pulpit komputera” ukrywa okno i jego wpis na pasku. „Wróć do HelloOS” przy Starcie otwiera je ponownie.
 
 ## HelloOS 2.2
 

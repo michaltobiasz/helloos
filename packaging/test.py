@@ -162,3 +162,26 @@ assert not win.isVisible()
 win.bring_to_front()
 app.processEvents()
 assert win.isVisible() and win.isFullScreen()
+
+
+# Test a 2.3.4 upgrade with an isolated XApp settings backend.
+import os
+schemas = home / 'test-schemas'
+schemas.mkdir()
+(schemas/'xapp.gschema.xml').write_text('''<schemalist>
+<schema id="org.x.apps.xfce4-status-plugin" path="/org/x/apps/xfce4-status-plugin/">
+<key name="symbolic-icon-size" type="i"><default>20</default></key>
+<key name="color-icon-size" type="i"><default>-1</default></key>
+</schema></schemalist>''')
+subprocess.check_call(['glib-compile-schemas',str(schemas)])
+os.environ.update(GSETTINGS_SCHEMA_DIR=str(schemas), GSETTINGS_BACKEND='keyfile')
+def size(key='symbolic-icon-size'):
+    return subprocess.check_output(['gsettings','get','org.x.apps.xfce4-status-plugin',key],text=True).strip()
+assert size() == '20'
+BACKUP.write_text(json.dumps(dict(version='2.3.4',files={},settings=[])))
+w.reset()
+click(w.apply)
+assert size() == '44' and size('color-icon-size') == '-1'
+click(w.undo)
+assert size() == '20'
+print('XApp symbolic icons 20 -> 44 -> 20 OK')
