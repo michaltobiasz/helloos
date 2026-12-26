@@ -49,6 +49,11 @@ cp -r "$REPO/install.sh" "$REPO/start-screen" "$REPO/config" "$ROOT/tmp/helloos/
 printf '#!/bin/sh\nexit 101\n' > "$ROOT/usr/sbin/policy-rc.d"
 chmod 755 "$ROOT/usr/sbin/policy-rc.d"
 chroot "$ROOT" /bin/bash /tmp/helloos/install.sh --iso
+echo "==> Testing the installed start screen in Mint (Polish and English)"
+for lang in pl en; do
+    chroot "$ROOT" /usr/bin/env HOME=/tmp/helloos QT_QPA_PLATFORM=offscreen HELLOOS_LANG="$lang" \
+        /usr/bin/python3 -B - /opt/helloos/start-screen < "$REPO/build-iso/test-screen.py"
+done
 rm -f "$ROOT/usr/sbin/policy-rc.d"
 chroot "$ROOT" apt-get clean
 rm -rf "$ROOT/tmp/helloos" "$ROOT/var/lib/apt/lists/"*

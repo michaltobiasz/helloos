@@ -1,12 +1,15 @@
 name: Check
 
 on:
+  workflow_call:
   push:
+    branches-ignore: [release]
+    tags-ignore: ["v*"]
   pull_request:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
 
@@ -15,17 +18,10 @@ jobs:
 
       - name: Start screen runs (Polish and English)
         run: |
-          pip install PyQt5
+          python3 -m pip install PyQt5==5.15.11 PyQt5-Qt5==5.15.19 PyQt5-sip==12.20.0
           sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-0 libegl1 libgl1
           for lang in pl en; do
-            HELLOOS_LANG=$lang QT_QPA_PLATFORM=offscreen python3 -c "
-          import sys; sys.path.insert(0, 'start-screen')
-          from PyQt5.QtWidgets import QApplication
-          import helloos_start as h
-          app = QApplication(sys.argv)
-          w = h.StartScreen(); w.resize(1366, 768); w.show(); app.processEvents()
-          w.grab().save('start-screen-$lang.png'); print('OK $lang')
-          "
+            HELLOOS_LANG=$lang QT_QPA_PLATFORM=offscreen python3 build-iso/test-screen.py start-screen "start-screen-$lang.png"
           done
 
       - uses: actions/upload-artifact@v4

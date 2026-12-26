@@ -12,12 +12,16 @@ on:
   workflow_dispatch:
     inputs:
       mint_version:
-        description: "Linux Mint version (e.g. 22.3). Empty = newest available."
+        description: "Linux Mint version (e.g. 27). Empty = newest available."
         required: false
         default: ""
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   build:
+    needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
