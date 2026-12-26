@@ -642,11 +642,12 @@ class StartScreen(QWidget):
         self.desktop.clicked.connect(self.showMinimized)
         self.desktop.setIcon(QIcon.fromTheme("computer"))
         self.desktop.setStyleSheet(
-            "QPushButton{background:white;color:#10294b;border:2px solid #2279ba;border-radius:14px;}"
-            "QPushButton:hover,QPushButton:focus{background:#d6edff;border:4px solid #005ea8;}")
-        self.edit = QPushButton('⚙  Dostosuj ekran główny' if LANG == 'pl' else 'Customize home', self)
-        self.edit.setStyleSheet(self.desktop.styleSheet())
-        self.edit.clicked.connect(self.customize)
+            "QPushButton{background:#075ca9;color:white;border:2px solid #064885;border-radius:14px;}"
+            "QPushButton:hover,QPushButton:focus{background:#003e79;border:4px solid #fff;}")
+        self.edit = QPushButton('⚙  Ustawienia' if LANG == 'pl' else '⚙  Settings', self)
+        self.edit.setStyleSheet("QPushButton{background:#edf7ff;color:#163f61;border:1px solid #7396b5;border-radius:10px;} QPushButton:hover,QPushButton:focus{background:white;border:2px solid #075ca9}")
+        self.edit.setCursor(Qt.PointingHandCursor)
+        self.edit.clicked.connect(self.settings)
         self.network = QNetworkAccessManager(self)
         self.grid = QGridLayout(self)
         self.grid.setSpacing(12)
@@ -655,6 +656,20 @@ class StartScreen(QWidget):
         timer = QTimer(self)
         timer.timeout.connect(self.update_clock)
         timer.start(1000)
+
+    def settings(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.edit.text())
+        dialog.setFont(QFont("Noto Sans", 14))
+        layout = QVBoxLayout(dialog)
+        for label, fn in [("Dostosuj ekran główny" if LANG == "pl" else "Customize home", dialog.accept),
+                          ("Wróć" if LANG == "pl" else "Back", dialog.reject)]:
+            button = QPushButton(label)
+            button.setMinimumSize(320,56)
+            button.clicked.connect(fn)
+            layout.addWidget(button)
+        if dialog.exec_():
+            self.customize()
 
     def customize(self):
         if Editor(self).exec_():
@@ -734,7 +749,7 @@ class StartScreen(QWidget):
         font.setPixelSize(max(12, min(w//50, h//32)))
         self.desktop.setFont(font)
         self.desktop.setIconSize(QSize(h//26, h//26))
-        self.edit.setGeometry(w-pad-w*27//100, h//9, w*27//100, h//15)
+        self.edit.setGeometry(w-pad-w*15//100, h//9, w*15//100, h//17)
         font.setPixelSize(max(11,min(w//65,h//40)))
         self.edit.setFont(font)
         super().resizeEvent(event)

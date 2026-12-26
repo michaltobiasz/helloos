@@ -9,7 +9,10 @@ panel -n -p /panels/panel-1/length -t uint -s 100
 panel -n -p /panels/panel-1/plugin-ids -a -t int -s 12 -t int -s 13
 panel -n -p /plugins/plugin-12 -t string -s whiskermenu
 panel -n -p /plugins/plugin-13 -t string -s tasklist
+panel -n -p /plugins/plugin-11 -t string -s systray
 /usr/bin/python3 -I /usr/share/helloos-update/config/appearance.py
+test "$(panel -p /plugins/plugin-11/single-row)" = true
+test "$(panel -p /plugins/plugin-11/icon-size)" = 36
 xfce4-panel --disable-wm-check &
 sleep 5
 xfce4-popup-whiskermenu
@@ -24,4 +27,5 @@ for y in range(im.height):
     if n>140: rows.append(y)
 print('Power button rows:', len(rows), rows[:2])
 assert len(rows)>20, 'Expected a wide red power button in Whisker'
+assert sum(1 for r,g,b in im.crop((0,1016,600,1080)).getdata() if r<10 and 110<g<125 and 95<b<110)>3500, "Missing green return button"
 PY

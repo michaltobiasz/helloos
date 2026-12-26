@@ -65,7 +65,7 @@ OLD_CSS = """
 
 
 POWER = STATE / "power.png"
-CSS = """
+CSS22 = """
 /* HelloOS 2.2 start */
 XfdesktopIconView.view {
     -XfdesktopIconView-cell-text-width-proportion: 2.9;
@@ -99,6 +99,43 @@ XfdesktopIconView.view {
 #whiskermenu-window .commands-area:dir(ltr) > button:nth-child(3):nth-last-child(3) image { opacity: 0; }
 /* HelloOS 2.2 end */
 """.replace("POWER_URI", POWER.as_uri())
+
+
+CSS = (CSS22.replace("padding: 2px 10px;", "padding: 2px 14px; background-image:none; background-color:#064885; color:white; border-radius:9px;")
+       .replace("font-size: 17pt; font-weight: bold;", "font-size: 18pt; font-weight: bold; color:white;")
+       .replace("padding: 6px 9px;", "padding: 9px 10px;")
+       .replace("min-width: 218px;", "min-width: 266px;")
+       .replace("min-height: 54px;", "min-height: 64px;"))
+
+
+def home_style(number):
+    return """
+/* HelloOS return */
+#launcher-NUM button {
+    background-color: #007568;
+    background-image: url("LOGO_URI");
+    background-size: 42px 42px;
+    background-repeat: no-repeat;
+    background-position: 5px 50%;
+    border-radius: 10px;
+    margin: 3px 5px;
+    padding: 0 14px 0 52px;
+}
+#launcher-NUM button label { color:white; font-weight:bold; font-size:15pt; }
+#launcher-NUM button:hover { background-color:#005348; }
+#whiskermenu-button:hover { background-color:#0064aa; }
+/* HelloOS return end */
+""".replace("NUM",str(number)).replace("LOGO_URI",(STATE/"logo.png").as_uri())
+
+
+def tray_settings():
+    channel = "xfce4-panel"
+    for path in properties(channel):
+        if not re.fullmatch(r"/plugins/plugin-\d+",path):
+            continue
+        if query(channel,"-p",path).stdout.strip() == "systray":
+            yield channel,path+"/single-row","bool","true"
+            yield channel,path+"/icon-size","int","36"
 
 
 def favorites():
@@ -193,8 +230,9 @@ def restore():
         if name == STYLE and target.is_file():
             # Preserve later edits to the user's GTK stylesheet.
             current = target.read_bytes()
-            if CSS.encode() in current:
-                remaining = current.replace(CSS.encode(), b"", 1)
+            block = data.get("css", CSS).encode()
+            if block in current:
+                remaining = current.replace(block, b"", 1)
                 if remaining or old is not None:
                     target.write_bytes(remaining)
                 else:
@@ -218,21 +256,21 @@ def artwork():
     painter.end()
     if not wallpaper.save(str(STATE / "waves.png")) or not ui.illustration("logo", 192).save(str(STATE / "logo.png")):
         raise RuntimeError("Nie udało się zapisać grafiki. Sprawdź obsługę Qt SVG.")
-    power = ui.QPixmap(216, 50)
+    power = ui.QPixmap(264, 60)
     power.fill(ui.Qt.transparent)
     painter = ui.QPainter(power)
     painter.setRenderHint(ui.QPainter.Antialiasing)
     painter.setPen(ui.QPen(ui.QColor("white"), 3))
-    painter.drawArc(9, 14, 22, 22, 125 * 16, 290 * 16)
-    painter.drawLine(20, 10, 20, 24)
+    painter.drawArc(10, 16, 28, 28, 125 * 16, 290 * 16)
+    painter.drawLine(24, 11, 24, 29)
     painter.setPen(ui.QColor("white"))
     label = "Wyłącz komputer" if ui.LANG == "pl" else "Shut down"
     font = ui.QFont("Noto Sans", -1, ui.QFont.Bold)
-    font.setPixelSize(18)
-    while ui.QFontMetrics(font).horizontalAdvance(label) > 172:
+    font.setPixelSize(23)
+    while ui.QFontMetrics(font).horizontalAdvance(label) > 212:
         font.setPixelSize(font.pixelSize() - 1)
     painter.setFont(font)
-    painter.drawText(ui.QRect(36, 0, 176, 50), ui.Qt.AlignCenter, label)
+    painter.drawText(ui.QRect(44, 0, 216, 60), ui.Qt.AlignCenter, label)
     painter.end()
     if not power.save(str(POWER)):
         raise RuntimeError("Nie udało się zapisać grafiki przycisku zasilania.")
@@ -247,6 +285,12 @@ def return_button(targets, entry):
         if not re.fullmatch(r'/panels/panel-\d+/plugin-ids', path):
             continue
         ids = re.findall(r'(?m)^\s*(\d+)\s*$', query(channel, '-p', path).stdout)
+        for existing in ids:
+            relative = f'.config/xfce4/panel/launcher-{existing}/helloos-start.desktop'
+            file = HOME / relative
+            if file.is_file() and 'helloos_start.py' in file.read_text():
+                targets[relative] = entry
+                return []
         for pos, plugin in enumerate(ids):
             if query(channel, '-p', '/plugins/plugin-'+plugin).stdout.strip() != 'whiskermenu':
                 continue
@@ -265,7 +309,7 @@ def return_button(targets, entry):
 
 def install(first_login):
     previous = json.loads(BACKUP.read_text()) if BACKUP.exists() else None
-    if previous and (first_login or previous.get("version") == "2.3.0"):
+    if previous and (first_login or previous.get("version") == "2.3.1"):
         print("HelloOS 2.3 jest już skonfigurowany.")
         return
     if any(c in str(HOME) for c in ('%', '"', '\\', '$', chr(96), chr(10))):
@@ -276,7 +320,7 @@ def install(first_login):
     if style.is_symlink():
         raise RuntimeError("Plik gtk.css jest dowiązaniem. Pozostawiono bez zmian.")
     original_css = style.read_bytes().decode() if style.exists() else ""
-    targets = {STYLE: original_css.replace(OLD_CSS, "").replace(CSS, "") + CSS}
+    targets = {}
     extra = []
     if not first_login:
         targets[str((STATE / "helloos_start.py").relative_to(HOME))] = SOURCE.read_text()
@@ -299,7 +343,14 @@ def install(first_login):
             original = (HOME / auto).read_text()
             targets[auto] = original.replace("Exec=/usr/local/bin/helloos-start",
                                             next(l for l in entry.splitlines() if l.startswith("Exec=")))
-    saved = {"files": {}, "settings": []}
+    block = CSS
+    for target in targets:
+        match = re.search(r'/launcher-(\d+)/helloos-start.desktop$', target)
+        if match:
+            block += home_style(match[1])
+    old_block = (previous or {}).get("css",CSS22)
+    targets[STYLE] = original_css.replace(OLD_CSS, "").replace(old_block, "").replace(CSS, "") + block
+    saved = {"files": {}, "settings": [], "css":block}
     for path in targets:
         target = HOME / path
         if target.is_symlink():
@@ -307,8 +358,9 @@ def install(first_login):
         saved["files"][path] = target.read_bytes().hex() if target.exists() else None
     snapshot = saved["files"].copy()
     changes = list(large_controls() if previous else settings()) + extra
-    if previous and previous.get("version") == "2.2.0":
+    if previous and previous.get("version") in ("2.2.0","2.3.0"):
         changes = extra
+    changes.extend(tray_settings())
     for channel, prop, kind, value in changes:
         current = query(channel, "-p", prop)
         if current.returncode and prop in properties(channel):
@@ -325,7 +377,7 @@ def install(first_login):
         known = {(c, p) for c, p, *_ in previous["settings"]}
         saved["settings"] = previous["settings"] + [x for x in saved["settings"] if tuple(x[:2]) not in known]
         saved["files"].update(previous["files"])
-    saved["version"] = "2.3.0"
+    saved["version"] = "2.3.1"
     with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as out:
         json.dump(saved, out)
     os.replace(out.name, BACKUP)
