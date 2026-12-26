@@ -2,6 +2,10 @@
 
 *[Polska wersja](README.pl.md)*
 
+## HelloOS 2.0
+
+For an existing XFCE account, close Thunar windows and run `/usr/bin/python3 config/appearance.py` from the extracted source tree without sudo. Log out and back in. The update keeps the profile and uses installed Mint themes when available. It changes existing wallpaper entries. Run `/usr/bin/python3 ~/.local/share/helloos/v2/appearance.py --undo` and log in again to restore the saved settings and shortcuts. The unused v2 files remain in that directory. The screenshots below show the previous release.
+
 A simple system for learning to use a computer, built on **Linux Mint XFCE** — for seniors and for primary school children. After switching the computer on you see a big clock and big buttons. Underneath is a normal Windows-like desktop (taskbar at the bottom, Start menu) for practising real everyday use.
 
 The buttons depend on the profile:
@@ -85,7 +89,7 @@ In the installer choose **"Install alongside Windows"** — never "Erase disk".
 A ready-to-use USB stick with HelloOS inside:
 
 ```bash
-sudo ./build-iso/build-iso.sh linuxmint-22-xfce-64bit.iso helloos.iso
+sudo ./build-iso/build-iso.sh linuxmint-27-xfce-64bit.iso helloos.iso
 ```
 
 Needs Linux and about 15 GB of space. Chrome is not built into the image (Google's licence doesn't allow it) — it installs itself on the first boot with internet access. The account created by the installer is an administrator; create the senior's or child's account afterwards with `sudo /opt/helloos/install.sh --user NAME --profile child`.

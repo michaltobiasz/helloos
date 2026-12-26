@@ -2,6 +2,24 @@
 
 *[English version](README.md)*
 
+## HelloOS 2.0
+
+Nowy ekran startowy dopasowuje się do rozmiaru ekranu. Aktualizator zmienia wygląd tylko na bieżącym koncie XFCE. Zachowuje profil i ustawienia logowania. Dobiera dostępny jasny motyw Mint i większe przyciski okien, jeśli system ma motyw Default-hdpi. Tapeta zmienia się na pulpitach z zapisanym ustawieniem obrazu. Zamknij okna Thunara przed aktualizacją.
+
+Pobierz i rozpakuj ZIP z kodem. W folderze z plikiem install.sh otwórz terminal i wykonaj bez sudo
+
+```bash
+/usr/bin/python3 config/appearance.py
+```
+
+Wyloguj się i zaloguj ponownie. Aby przywrócić poprzednie ustawienia i skróty, wykonaj poniższe polecenie i ponownie się zaloguj.
+
+```bash
+/usr/bin/python3 ~/.local/share/helloos/v2/appearance.py --undo
+```
+
+Kopia ustawień znajduje się w ~/.local/share/helloos/v2/undo.json. Ponowne uruchomienie instalatora wyglądu nie nadpisuje kopii. Po przywróceniu pozostają nieaktywne pliki wersji 2 w tym samym katalogu. Zrzuty poniżej przedstawiają poprzednią wersję.
+
 Prosty system do nauki obsługi komputera na bazie **Linux Mint XFCE** — dla seniorów i dla dzieci ze szkoły podstawowej. Po włączeniu komputera widać duży zegar i duże przyciski, a pod spodem zwykły pulpit podobny do Windowsa (pasek zadań na dole, menu Start), na którym można ćwiczyć prawdziwą obsługę systemu.
 
 Przyciski zależą od profilu:
@@ -87,7 +105,7 @@ W instalatorze wybierz **„Zainstaluj obok Windows”** — nigdy „Wymaż dys
 Gotowy pendrive z HelloOS w środku:
 
 ```bash
-sudo ./build-iso/build-iso.sh linuxmint-22-xfce-64bit.iso helloos.iso
+sudo ./build-iso/build-iso.sh linuxmint-27-xfce-64bit.iso helloos.iso
 ```
 
 Potrzeba Linuksa i ok. 15 GB miejsca. Chrome nie jest wbudowany w obraz (nie pozwala na to licencja Google) — zainstaluje się sam przy pierwszym uruchomieniu z internetem. Konto tworzone w instalatorze jest kontem administratora; konto seniora lub dziecka utwórz potem przez `sudo /opt/helloos/install.sh --user NAZWA --profile child`.

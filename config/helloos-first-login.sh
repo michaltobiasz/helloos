@@ -12,28 +12,14 @@ set_prop() {  # set_prop CHANNEL PROPERTY TYPE VALUE — creates it if missing
         || xfconf-query -c "$1" -p "$2" -s "$4" 2>/dev/null || true
 }
 
-# Bigger text and cursor
-set_prop xsettings /Gtk/FontName string "Noto Sans 14"
-set_prop xsettings /Gtk/MonospaceFontName string "Noto Sans Mono 14"
-set_prop xsettings /Gtk/CursorThemeSize int 48
-set_prop xsettings /Xft/DPI int 110
-set_prop xfwm4 /general/title_font string "Noto Sans Bold 14"
-
-# Desktop: big icons, open with a single click
-set_prop xfce4-desktop /desktop-icons/icon-size uint 96
+# Appearance is shared with the per-user updater.
+/usr/bin/python3 /opt/helloos/config/appearance.py --first-login
 set_prop xfce4-desktop /desktop-icons/single-click bool true
 set_prop xfce4-desktop /desktop-icons/file-icons/show-filesystem bool false
 set_prop xfce4-desktop /desktop-icons/file-icons/show-removable bool true
 set_prop xfce4-desktop /desktop-icons/file-icons/show-trash bool true
 set_prop thunar /misc-single-click bool true
 set_prop thunar /last-view string "ThunarIconView"
-set_prop thunar /last-icon-view-zoom-level string "THUNAR_ZOOM_LEVEL_200_PERCENT"
-
-# Taskbar at the bottom: taller, with big icons
-for panel in $(xfconf-query -c xfce4-panel -l 2>/dev/null | grep -oE '^/panels/panel-[0-9]+' | sort -u); do
-    set_prop xfce4-panel "$panel/size" uint 56
-    set_prop xfce4-panel "$panel/icon-size" uint 40
-done
 
 # No password lock screen
 set_prop xfce4-screensaver /lock/enabled bool false

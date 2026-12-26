@@ -24,6 +24,11 @@ jobs:
             HELLOOS_LANG=$lang QT_QPA_PLATFORM=offscreen python3 build-iso/test-screen.py start-screen "start-screen-$lang.png"
           done
 
+      - name: Test XFCE update and rollback in an isolated session
+        run: |
+          sudo apt-get install -y xfconf dbus-daemon
+          bash build-iso/test-appearance.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
